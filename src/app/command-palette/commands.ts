@@ -22,11 +22,11 @@ import { useTourStore } from '@/features/onboarding';
 import { copyRoomLink } from '@/features/room/copyRoomLink';
 import { requestNewGame } from '@/features/room/startNewGame';
 import { getDepartedPlayers, requestRemovePlayer } from '@/features/player/removePlayer';
+import { openKofi } from '@/features/support';
 
 // Duplicated (two-line) from Toolbar so the palette has no reason to import from
 // it; if these ever grow, hoist them to a shared constants module.
 const DISCORD_URL = 'https://discord.gg/PgH2gVZYKq';
-const KOFI_URL = 'https://ko-fi.com/aura0';
 
 export interface AppCommand {
   id: string;
@@ -152,7 +152,7 @@ export function getCommands(): AppCommand[] {
       label: 'Support on Ko-fi',
       keywords: ['donate', 'tip', 'support'],
       section: 'Navigation',
-      run: () => window.open(KOFI_URL, '_blank', 'noopener,noreferrer'),
+      run: () => openKofi('command-palette'),
     },
     {
       // Opens the Settings section rather than a dialog of its own — Settings
