@@ -29,7 +29,9 @@ permissions:
 
 jobs:
   intake:
-    if: github.repository == 'kenwuuu/aura0'
+    # Dormant until the bot is set up: with no DISCORD_GUILD_ID variable the
+    # cron skips quietly instead of failing every 10 minutes (setup: README).
+    if: github.repository == 'kenwuuu/aura0' && vars.DISCORD_GUILD_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Never two pollers at once: they could both file the same message.

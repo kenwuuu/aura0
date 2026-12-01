@@ -34,6 +34,7 @@ Discord message ─(poll every 10 min)→ issue #N (label: discord, bug|enhancem
    gh variable set DISCORD_BUGS_CHANNEL_ID --repo kenwuuu/aura0 --body <#bugs id>
    gh variable set DISCORD_FEATURES_CHANNEL_ID --repo kenwuuu/aura0 --body <#features id>
    ```
+   The workflow does nothing until `DISCORD_GUILD_ID` is set, so it's safe to merge first.
    `CLAUDE_CODE_OAUTH_TOKEN` and `PROMOTE_PAT` already exist. The PAT opens the PR,
    because a PR opened with `GITHUB_TOKEN` doesn't trigger CI.
 5. **Dry run:** *Actions → Discord intake → PR → Run workflow* with **dry_run** ticked.
