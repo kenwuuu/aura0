@@ -39,8 +39,7 @@ import type { WhiteboardCard } from '@/features/battlefield/types';
 // "Peek" reveals a facedown card's hidden face in the local preview only, so it
 // belongs solely on *your own hidden face-down* battlefield cards — never on a
 // face-up card (nothing to reveal), a double-faced card showing its real (public)
-// back, or an opponent's card (revealing it would leak hidden information). The
-// row is also `touchMenuOnly` (desktop auto-peeks on hover). Unlike every other
+// back, or an opponent's card (revealing it would leak hidden information). Unlike every other
 // row, whether it applies depends on live card state, not just the target kind,
 // so it's filtered here rather than by context.
 function canPeekTarget(target: MenuTarget): boolean {

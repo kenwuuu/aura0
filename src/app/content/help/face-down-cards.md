@@ -6,9 +6,11 @@ or face up again.
 
 ### Checking what it is
 
-Right-click your own face-down card and pick **Peek** to see its front. The
-preview is local: nobody else's screen changes, and the card stays face down on
-the board.
+Hovering a face-down card shows its back, even when it's yours, so a glance
+never gives it away. To see the front, point at your own face-down card and press
+`key:peek`, or right-click it and pick **Peek**. The preview is local: nobody
+else's screen changes, and the card stays face down on the board. Move off the
+card and it's hidden again.
 
 Peek only works on your own hidden cards — you can't peek at an opponent's.
 
