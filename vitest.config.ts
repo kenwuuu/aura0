@@ -17,6 +17,10 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // Cap each test worker's heap at 2 GB so a runaway test fails fast
+    // instead of eating the machine's memory. Files still run in parallel.
+    pool: 'forks',
+    execArgv: ['--max-old-space-size=2048'],
     environment: 'happy-dom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
