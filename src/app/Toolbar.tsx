@@ -38,10 +38,10 @@ import {
 } from '@/shared/ui/dropdown-menu';
 import { useOverlayStore } from '@/app/stores/overlayStore';
 import type { SavedDeck } from '@/features/player/types';
+import { KOFI_URL, openKofi, trackKofiOpened } from '@/features/support';
 import type { YjsNetworkProvider } from '@/infrastructure/networking/YjsNetworkFactory';
 
 const DISCORD_URL = 'https://discord.gg/PgH2gVZYKq';
-const KOFI_URL = 'https://ko-fi.com/aura0';
 
 interface ToolbarProps {
   yjsNetworkProvider: YjsNetworkProvider;
@@ -59,7 +59,7 @@ export function Toolbar({ yjsNetworkProvider, onDeckSelected }: ToolbarProps) {
   const overflowActions = [
     { id: 'help', label: 'Help', onSelect: () => openOverlay('help') },
     { id: 'discord', label: 'Discord', onSelect: () => window.open(DISCORD_URL, '_blank') },
-    { id: 'kofi', label: 'Support me on Ko-fi', onSelect: () => window.open(KOFI_URL, '_blank') },
+    { id: 'kofi', label: 'Support me on Ko-fi', onSelect: () => openKofi('overflow-menu') },
   ];
 
   return (
@@ -92,6 +92,7 @@ export function Toolbar({ yjsNetworkProvider, onDeckSelected }: ToolbarProps) {
         href={KOFI_URL}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => trackKofiOpened('toolbar')}
         title="Support me on Ko-fi"
         aria-label="Support me on Ko-fi"
       >
