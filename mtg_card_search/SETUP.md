@@ -118,8 +118,12 @@ if you'd rather do it by hand or understand what it's doing. Either way, step
 9. Set up a cron job to keep card data fresh. Run `crontab -e` and add:
    ```
    TZ=America/New_York
-   0 5 * * 2 /root/aura-api/mtg_card_search/.venv/bin/python3 /root/aura-api/mtg_card_search/data_updater.py >> /var/log/mtg-card-search-updater.log 2>&1
+   0 5 * * 2 cd /root/aura-api/mtg_card_search && /root/aura-api/mtg_card_search/.venv/bin/python3 /root/aura-api/mtg_card_search/data_updater.py >> /var/log/mtg-card-search-updater.log 2>&1
    ```
+   The `cd` is belt-and-braces: `settings.py` now resolves a relative
+   `CARD_JSON_DIR` against the service root, but before that fix cron's `$HOME`
+   working directory made every weekly run fail silently (Jul–Dec 2026). Check
+   that it actually works with `curl …/v1/health`: `stale` must be `false`.
    `data_updater.py` rebuilds each dataset's index artifacts after refreshing its
    NDJSON, and `api.py` watches the data dir and hot-reloads a dataset when its
    `.index.json` (written last, once every artifact is in place) changes — so a

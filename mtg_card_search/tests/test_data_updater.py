@@ -1,4 +1,5 @@
 import dataclasses
+import gzip
 import json
 import subprocess
 import sys
@@ -6,6 +7,8 @@ import textwrap
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import pytest
 
 import data_updater
 from data_updater import DataSanityError
@@ -40,8 +43,10 @@ def test_acquire_lock_blocks_concurrent_run(tmp_path, monkeypatch):
 
 
 def _write_fixture(folder: Path, name: str, count: int) -> None:
-    items = [{"name": f"Card {i}"} for i in range(count)]
-    (folder / f"{name}.json").write_text(json.dumps(items))
+    # Scryfall's bulk format: gzipped JSON Lines, one card per line.
+    lines = "".join(json.dumps({"name": f"Card {i}"}) + "\n" for i in range(count))
+    with gzip.open(folder / f"{name}.jsonl.gz", "wt") as f:
+        f.write(lines)
 
 
 def _isolate(tmp_path, monkeypatch, dataset_name="fakeset"):
@@ -51,18 +56,18 @@ def _isolate(tmp_path, monkeypatch, dataset_name="fakeset"):
     return dataset_name
 
 
-def test_convert_json_to_ndjson_rejects_sharp_drop(tmp_path, monkeypatch):
+def test_convert_jsonl_to_ndjson_rejects_sharp_drop(tmp_path, monkeypatch):
     dataset_name = _isolate(tmp_path, monkeypatch)
 
     _write_fixture(tmp_path, dataset_name, 10)
-    baseline_counts = data_updater.convert_json_to_ndjson()
+    baseline_counts = data_updater.convert_jsonl_to_ndjson()
     assert baseline_counts[dataset_name] == 10
     ndjson_before = (tmp_path / f"{dataset_name}.ndjson").read_text()
     counts_before = json.loads((tmp_path / ".dataset_counts.json").read_text())
 
     _write_fixture(tmp_path, dataset_name, 1)
     try:
-        data_updater.convert_json_to_ndjson()
+        data_updater.convert_jsonl_to_ndjson()
         assert False, "expected DataSanityError"
     except DataSanityError:
         pass
@@ -72,18 +77,18 @@ def test_convert_json_to_ndjson_rejects_sharp_drop(tmp_path, monkeypatch):
     assert not (tmp_path / f"{dataset_name}.ndjson_new").exists()
     # A rejected download is NOT deleted — we didn't promote it, so keep it for
     # debugging rather than silently discarding it.
-    assert (tmp_path / f"{dataset_name}.json").exists()
+    assert (tmp_path / f"{dataset_name}.jsonl.gz").exists()
 
 
-def test_convert_json_to_ndjson_accepts_growth(tmp_path, monkeypatch):
+def test_convert_jsonl_to_ndjson_accepts_growth(tmp_path, monkeypatch):
     dataset_name = _isolate(tmp_path, monkeypatch)
 
     _write_fixture(tmp_path, dataset_name, 10)
-    first_counts = data_updater.convert_json_to_ndjson()
+    first_counts = data_updater.convert_jsonl_to_ndjson()
     assert first_counts[dataset_name] == 10
 
     _write_fixture(tmp_path, dataset_name, 12)
-    second_counts = data_updater.convert_json_to_ndjson()
+    second_counts = data_updater.convert_jsonl_to_ndjson()
     assert second_counts[dataset_name] == 12
     assert json.loads((tmp_path / ".dataset_counts.json").read_text())[dataset_name] == 12
     assert len((tmp_path / f"{dataset_name}.ndjson").read_text().splitlines()) == 12
@@ -95,12 +100,66 @@ def test_convert_removes_raw_json_after_success(tmp_path, monkeypatch):
     dataset_name = _isolate(tmp_path, monkeypatch)
 
     _write_fixture(tmp_path, dataset_name, 10)
-    assert (tmp_path / f"{dataset_name}.json").exists()
+    assert (tmp_path / f"{dataset_name}.jsonl.gz").exists()
 
-    data_updater.convert_json_to_ndjson()
+    data_updater.convert_jsonl_to_ndjson()
 
     assert (tmp_path / f"{dataset_name}.ndjson").exists()
-    assert not (tmp_path / f"{dataset_name}.json").exists()
+    assert not (tmp_path / f"{dataset_name}.jsonl.gz").exists()
+
+
+def test_convert_preserves_each_card_line(tmp_path, monkeypatch):
+    dataset_name = _isolate(tmp_path, monkeypatch)
+    _write_fixture(tmp_path, dataset_name, 3)
+
+    data_updater.convert_jsonl_to_ndjson()
+
+    rows = [json.loads(l) for l in (tmp_path / f"{dataset_name}.ndjson").read_text().splitlines()]
+    assert rows == [{"name": "Card 0"}, {"name": "Card 1"}, {"name": "Card 2"}]
+
+
+def test_convert_rejects_corrupt_line_without_replacing(tmp_path, monkeypatch):
+    dataset_name = _isolate(tmp_path, monkeypatch)
+    _write_fixture(tmp_path, dataset_name, 3)
+    data_updater.convert_jsonl_to_ndjson()
+    ndjson_before = (tmp_path / f"{dataset_name}.ndjson").read_text()
+
+    with gzip.open(tmp_path / f"{dataset_name}.jsonl.gz", "wt") as f:
+        f.write('{"name": "Card 0"}\n{"name": "Card 1", "trunc')
+
+    with pytest.raises(json.JSONDecodeError):
+        data_updater.convert_jsonl_to_ndjson()
+    assert (tmp_path / f"{dataset_name}.ndjson").read_text() == ndjson_before
+
+
+def _bulk_listing(**entry):
+    return {"data": [{"type": "oracle_cards", "jsonl_download_uri": "https://x/oracle.jsonl.gz"},
+                     {"type": "default_cards", **entry}]}
+
+
+def test_bulk_download_url_reads_jsonl_uri():
+    # Shape of Scryfall's live /bulk-data entry as of 2026-12: no `download_uri`.
+    listing = _bulk_listing(jsonl_download_uri="https://x/default.jsonl.gz")
+    assert data_updater.get_bulk_download_url(listing, "default_cards") == "https://x/default.jsonl.gz"
+
+
+def test_bulk_download_url_explains_missing_jsonl_uri():
+    listing = _bulk_listing(download_uri="https://x/default.json")
+    with pytest.raises(ValueError, match="jsonl_download_uri"):
+        data_updater.get_bulk_download_url(listing, "default_cards")
+
+
+def test_bulk_download_url_unknown_type():
+    with pytest.raises(ValueError, match="No bulk data type"):
+        data_updater.get_bulk_download_url(_bulk_listing(jsonl_download_uri="u"), "nope")
+
+
+def test_relative_card_dir_resolves_against_service_root_not_cwd(tmp_path, monkeypatch):
+    import settings as settings_module
+    monkeypatch.chdir(tmp_path)  # cron starts in $HOME, not the service root
+    resolved = settings_module._resolve_service_path("./cards")
+    assert resolved == settings_module.SERVICE_ROOT / "cards"
+    assert settings_module._resolve_service_path(str(tmp_path)) == tmp_path
 
 
 def _patched_settings(monkeypatch, **overrides):
