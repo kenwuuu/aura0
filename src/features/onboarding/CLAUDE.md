@@ -89,6 +89,13 @@ the last step, that ended the whole tour and marked it done. The step was never 
 just vanished after the draw. Pinned by `tourProgress.test.ts` and by "the invite step survives
 another player being in the room" in the e2e.
 
+**The bubble sits above everything, so it hides while a dialog is open.** Its z-index beats
+every modal so board chrome never buries it, but that also put it over the deck picker's and
+New Game's own buttons. `useAnyDialogOpen` (shared/hooks) returns null from the overlay while
+any Radix *dialog* is mounted (popovers like the card menu don't count, since tapping through
+that menu *is* the tap step on touch). The step doesn't change, so closing the dialog brings
+the bubble back. Pinned by `TourOverlay.test.tsx`.
+
 ## Back, and why the watcher has to stand down
 
 Going Back makes `stepIndex < furthestIndex`, which is what `isReviewing()` means. While

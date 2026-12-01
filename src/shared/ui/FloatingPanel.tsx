@@ -47,7 +47,7 @@ export function FloatingPanel({
   /** Stable key for saving/restoring this panel's position. */
   persistKey: string;
   /** Where the panel first appears if nothing is persisted yet. */
-  defaultPosition: Position;
+  defaultPosition: Position | (() => Position);
   /** Optional label shown in the built-in grip handle. Ignored when `renderHandle` is set. */
   title?: string;
   /**
