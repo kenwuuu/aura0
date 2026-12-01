@@ -33,6 +33,18 @@ def _require(name: str) -> str:
     return value
 
 
+# The service root (this file's directory). A relative CARD_JSON_DIR resolves
+# against it, NOT the process's working directory: the API's systemd unit
+# starts in the service root, but cron starts in $HOME, so `./cards` silently
+# pointed nowhere and the weekly data refresh died on every run for months.
+SERVICE_ROOT = Path(__file__).resolve().parent
+
+
+def _resolve_service_path(raw: str) -> Path:
+    path = Path(raw).expanduser()
+    return path if path.is_absolute() else SERVICE_ROOT / path
+
+
 def _split_csv(name: str) -> List[str]:
     return [item.strip() for item in _require(name).split(",") if item.strip()]
 
@@ -71,7 +83,7 @@ class Settings:
 
     @classmethod
     def load(cls) -> "Settings":
-        card_json_dir = Path(_require("CARD_JSON_DIR"))
+        card_json_dir = _resolve_service_path(_require("CARD_JSON_DIR"))
         dataset_names = _split_csv("BULK_DATA_TYPES")
 
         cors_env = os.getenv("CORS_ORIGIN", "").strip()

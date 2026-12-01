@@ -2,7 +2,10 @@
 This file is responsible for pulling card data and converting it into NDJSON
 and then generating a 'name -> row number' index file to enable fast lookups
 of the NDJSON
-We pull card data from Scryfall by downloading their bulk card JSON file
+We pull card data from Scryfall by downloading their bulk card file. Scryfall
+retired the JSON-array `download_uri` in July 2026 in favour of gzipped JSON
+Lines (`jsonl_download_uri`, `*.jsonl.gz`); JSONL is already one card per line,
+so "conversion" is a streaming gunzip plus a per-line parse check.
 This file is stateless and does not manage its own update frequency, use a
 cron scheduler for scheduling tasks. I think that updating every 5 or 7 days
 should be relatively safe. MTG releases full data on new sets about 3 weeks
@@ -10,18 +13,17 @@ before physical release. Worst case, we'd get the cards updated ~2 weeks
 before physical release.
 """
 import fcntl
+import gzip
 import json
 import logging
 import os
 import sys
 import tracemalloc
-from decimal import Decimal
 from functools import wraps
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from time import perf_counter
 
-import ijson
 import posthog
 import requests
 
@@ -159,74 +161,81 @@ def init_sentry():
     return sentry_sdk
 
 
+def get_bulk_download_url(bulk_data: dict, bulk_data_type: str) -> str:
+    """The gzipped-JSONL download URL for *bulk_data_type* from Scryfall's
+    `/bulk-data` listing. Only `jsonl_download_uri` is read: the JSON-array
+    `download_uri` was retired in July 2026, and reading it is what silently
+    froze our card data (every weekly run died on a KeyError)."""
+    for file in bulk_data['data']:
+        if file['type'] == bulk_data_type:
+            url = file.get('jsonl_download_uri')
+            if not url:
+                raise ValueError(
+                    f"Bulk data type '{bulk_data_type}' has no 'jsonl_download_uri'; "
+                    f"keys present: {sorted(file.keys())}"
+                )
+            return url
+
+    raise ValueError(
+        f"No bulk data type '{bulk_data_type}' found. "
+        f"Available types: {[f['type'] for f in bulk_data['data']]}"
+    )
+
+
+def raw_download_path(data_type: str) -> str:
+    return os.path.join(FOLDER, f"{data_type}.jsonl.gz")
+
+
 @time_it(title="Downloading new cards")
 def download_bulk_data():
     """
-    Downloads Scryfall bulk cards to `cards.json`.
-    This generally takes ~12 seconds to run; memory usage <5MB.
+    Downloads each Scryfall bulk dataset to `<name>.jsonl.gz`.
     :return: None
     """
-    def get_bulk_data_items() -> dict:
-        response = requests.get('https://api.scryfall.com/bulk-data', headers=HEADERS)
-        response.raise_for_status()
-        return response.json()
+    response = requests.get('https://api.scryfall.com/bulk-data', headers=HEADERS)
+    response.raise_for_status()
+    bulk_data = response.json()
 
-    def get_bulk_download_urls(bulk_data, bulk_data_type):
-        for file in bulk_data['data']:
-            if file['type'] == bulk_data_type:
-                return file['download_uri']
-
-        raise ValueError(
-            f"No bulk data type '{bulk_data_type}' found. "
-            f"Available types: {[f['type'] for f in bulk_data['data']]}"
-        )
-
-    bulk_data = get_bulk_data_items()
-    urls = {data_type: '' for data_type in BULK_DATA_TYPES}
-    for bulk_data_type in BULK_DATA_TYPES:
-        urls[bulk_data_type] = (get_bulk_download_urls(bulk_data, bulk_data_type))
+    urls = {data_type: get_bulk_download_url(bulk_data, data_type) for data_type in BULK_DATA_TYPES}
 
     for data_type, url in urls.items():
-        with requests.get(url, stream=True) as response:
+        with requests.get(url, headers=HEADERS, stream=True) as response:
             response.raise_for_status()
 
-            with open(f'{FOLDER}/{data_type}.json', 'wb') as f:
+            with open(raw_download_path(data_type), 'wb') as f:
                 for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
                     if chunk:  # filter out keep-alive chunks
                         f.write(chunk)
-                        f.flush()
 
-@time_it(title="Converting JSON to NDJSON")
-def convert_json_to_ndjson():
+@time_it(title="Converting JSONL to NDJSON")
+def convert_jsonl_to_ndjson():
     """
-    Converts all `.json` files to `.ndjson` files, rejecting any file whose
+    Converts each `<name>.jsonl.gz` download to `<name>.ndjson`, rejecting any file whose
     entry count drops sharply from the last known-good run (see
     MIN_COUNT_RATIO) instead of promoting a truncated/corrupt download.
     This generally takes ~20 seconds to run; memory usage <1MB.
     :return:
     """
-    class DecimalEncoder(json.JSONEncoder):
-        def default(self, o):
-            if isinstance(o, Decimal):
-                return float(o)
-            return super().default(o)
-
     counts = _load_counts()
 
     for data_type in BULK_DATA_TYPES:
-        filename = f"{data_type}.json"
-        input_path = os.path.join(FOLDER, filename)
+        input_path = raw_download_path(data_type)
+        filename = os.path.basename(input_path)
         output_path = os.path.join(FOLDER, f"{data_type}.ndjson")
         temp_path = output_path + "_new"
 
         logger.info(f"Converting {filename} -> {os.path.basename(output_path)}")
 
         count = 0
-        with open(input_path, "rb") as inp, open(temp_path, "w") as out:
-            for item in ijson.items(inp, "item"):
-                out.write(
-                    json.dumps(item, cls=DecimalEncoder) + "\n"
-                )
+        with gzip.open(input_path, "rb") as inp, open(temp_path, "wb") as out:
+            for line in inp:
+                line = line.strip()
+                if not line:
+                    continue
+                # Parse every line so a truncated or corrupt download fails
+                # here, before it can replace the live NDJSON.
+                json.loads(line)
+                out.write(line + b"\n")
                 count += 1
 
         previous = counts.get(data_type)
@@ -292,7 +301,7 @@ if __name__ == '__main__':
             counts = _load_counts()
         else:
             download_bulk_data()
-            counts = convert_json_to_ndjson()
+            counts = convert_jsonl_to_ndjson()
         build_all_indices()
     except Exception as exc:
         logger.exception("data_updater run failed")
