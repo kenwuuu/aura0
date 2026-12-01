@@ -120,7 +120,9 @@ describe('CardNode — hover drives the card preview', () => {
     expect(useHotkeyStore.getState().hoverTarget).toBeNull();
   });
 
-  it('auto-peeks your own hidden face-down card: hover previews its front face', async () => {
+  it('hovering your own hidden face-down card previews its back: peeking is deliberate', async () => {
+    // Reported from Discord: hovering a card set aside face down (Necropotence)
+    // showed its front. Hover must never reveal it; Peek (hotkey/menu) does.
     const user = userEvent.setup();
     const { container } = renderCard(
       makeCard({ name: 'Bolt', isFlipped: true, images: { front: { normal: 'front.png' } } }),
@@ -128,13 +130,12 @@ describe('CardNode — hover drives the card preview', () => {
 
     await user.hover(container.firstChild as Element);
 
-    // The board card stays flipped, but the preview shows the unflipped front.
     const preview = useCardPreviewStore.getState();
     expect(preview.isVisible).toBe(true);
-    expect(preview.card?.isFlipped).toBe(false);
+    expect(preview.card?.isFlipped).toBe(true);
   });
 
-  it('does not auto-peek a double-faced card back (a real, public face)', async () => {
+  it('previews a double-faced card back as-is (a real, public face)', async () => {
     const user = userEvent.setup();
     const { container } = renderCard(
       makeCard({ isFlipped: true, images: { front: { normal: 'front.png' }, back: { normal: 'back.png' } } }),
@@ -145,7 +146,7 @@ describe('CardNode — hover drives the card preview', () => {
     expect(useCardPreviewStore.getState().card?.isFlipped).toBe(true);
   });
 
-  it("does not auto-peek an opponent's hidden face-down card (no leak)", async () => {
+  it("never reveals an opponent's hidden face-down card (no leak)", async () => {
     const user = userEvent.setup();
     const { container } = renderCard(
       makeCard({ isFlipped: true, images: { front: { normal: 'front.png' } } }),

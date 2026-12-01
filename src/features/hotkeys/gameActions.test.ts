@@ -18,6 +18,7 @@ import { useGameInstance } from '@/app/stores/gameInstanceStore';
 import { useHotkeyStore } from '@/app/stores/hotkeyStore';
 import { useConfirmStore } from '@/app/stores/confirmStore';
 import { useSettingsStore } from '@/app/stores/settingsStore';
+import { useContextMenuStore } from './contextMenuStore';
 import { useCardPreviewStore } from '@/features/card-preview/cardPreviewStore';
 import { usePileViewerHotkeyStore } from '@/features/game-dock/pileViewerHotkeyStore';
 import { usePileViewerOpenStore } from '@/features/game-dock/pileViewerOpenStore';
@@ -290,6 +291,23 @@ describe('dispatchGameAction', () => {
         expect(preview.card?.isFlipped).toBe(false);
         // ...but the shared board card stays face-down to everyone.
         expect((yCards.get('card-1') as any).isFlipped).toBe(true);
+      });
+
+      it('keeps a hovered preview where the cursor is (the hotkey path)', () => {
+        const { yDoc, playerId } = seed();
+        const yCards = yDoc.getMap('cards-on-board');
+        const card = { ...makeCard({ isFlipped: true }), zIndex: 1, ownerId: playerId };
+        yCards.set('card-1', card);
+        // Hovering already shows this card's (face-down) preview at the cursor.
+        useCardPreviewStore.getState().show(card as any);
+        useCardPreviewStore.getState().updatePosition(400, 300);
+        useContextMenuStore.setState({ x: 5, y: 5 });
+
+        dispatchGameAction('peek', { kind: 'battlefieldCard', id: 'card-1' });
+
+        const preview = useCardPreviewStore.getState();
+        expect(preview.card?.isFlipped).toBe(false);
+        expect([preview.mouseX, preview.mouseY]).toEqual([400, 300]);
       });
 
       it("does not peek an opponent's facedown card (would leak hidden info)", () => {
