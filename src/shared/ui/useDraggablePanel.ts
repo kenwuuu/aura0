@@ -61,10 +61,22 @@ function clampToViewport(pos: Position, el: HTMLElement | null): Position {
   };
 }
 
-export function useDraggablePanel(persistKey: string, defaultPosition: Position) {
+/**
+ * `defaultPosition` may be a function of the current window, for a panel whose
+ * natural spot depends on the window size. A panel the player has never dragged
+ * re-reads it on every resize, so it follows the layout instead of staying
+ * wherever the first window size put it. Once dragged, the persisted position wins.
+ */
+export function useDraggablePanel(persistKey: string, defaultPosition: Position | (() => Position)) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const resolveDefault = useRef(defaultPosition);
+  resolveDefault.current = defaultPosition;
+  const readDefault = () => {
+    const d = resolveDefault.current;
+    return typeof d === 'function' ? d() : d;
+  };
   const [pos, setPos] = useState<Position>(
-    () => useSettingsStore.getState().panelPositions[persistKey] ?? defaultPosition,
+    () => useSettingsStore.getState().panelPositions[persistKey] ?? readDefault(),
   );
   // Live drag origin; null when not dragging.
   const dragRef = useRef<{ pointerX: number; pointerY: number; originX: number; originY: number } | null>(null);
@@ -72,11 +84,14 @@ export function useDraggablePanel(persistKey: string, defaultPosition: Position)
   // Re-clamp on mount (measured size known) and whenever the window resizes, so
   // a persisted position from a larger window can't strand the panel off-screen.
   useEffect(() => {
-    const reclamp = () => setPos((p) => clampToViewport(p, containerRef.current));
+    const reclamp = () => {
+      const persisted = useSettingsStore.getState().panelPositions[persistKey];
+      setPos((p) => clampToViewport(persisted ? p : readDefault(), containerRef.current));
+    };
     reclamp();
     window.addEventListener('resize', reclamp);
     return () => window.removeEventListener('resize', reclamp);
-  }, []);
+  }, [persistKey]);
 
   const onPointerDown = useCallback(
     (e: React.PointerEvent) => {

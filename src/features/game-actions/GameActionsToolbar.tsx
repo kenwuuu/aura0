@@ -260,6 +260,12 @@ export function GameActionsContent({ style }: { style?: React.CSSProperties } = 
 const APPROX_PANEL_WIDTH = 390;
 /** Right of the action-log column: 8px margin + 280px panel + 8px gap. */
 const MIN_PANEL_X = 296;
+/**
+ * Keep clear of the toolbar's right side, where the tour's invite bubble
+ * (448px wide) hangs under the room-link button. It's centered on that button
+ * rather than flush with the edge, so at 1280px it starts ~500px from the right.
+ */
+const RIGHT_CLEARANCE = 520;
 
 /**
  * Where the panel starts for someone who has never dragged it (a dragged
@@ -267,10 +273,14 @@ const MIN_PANEL_X = 296;
  * fits itself to the window, so the life-total node in the playmat's top-left
  * corner moves with the window size, and the old fixed `x: 296` sat on top of
  * it at common desktop sizes. The middle of the playmat's top edge stays clear
- * of the life total on the left and the piles on the right at any width.
+ * of the life total on the left and the piles on the right at any width, but
+ * it's capped short of the room-link corner so it never sits under the tour's
+ * invite bubble. Passed as a function so an undragged panel follows resizes.
  */
 export function defaultPanelPosition(viewportWidth = window.innerWidth) {
-  return { x: Math.max(MIN_PANEL_X, Math.round((viewportWidth - APPROX_PANEL_WIDTH) / 2)), y: 60 };
+  const centered = Math.round((viewportWidth - APPROX_PANEL_WIDTH) / 2);
+  const rightmost = viewportWidth - RIGHT_CLEARANCE - APPROX_PANEL_WIDTH;
+  return { x: Math.max(MIN_PANEL_X, Math.min(centered, rightmost)), y: 60 };
 }
 
 export function GameActionsToolbar() {
@@ -280,7 +290,7 @@ export function GameActionsToolbar() {
   if (!ready) return null;
 
   return (
-    <FloatingPanel persistKey="game-actions-toolbar" defaultPosition={defaultPanelPosition()} title="Game Actions">
+    <FloatingPanel persistKey="game-actions-toolbar" defaultPosition={() => defaultPanelPosition()} title="Game Actions">
       <GameActionsContent />
     </FloatingPanel>
   );

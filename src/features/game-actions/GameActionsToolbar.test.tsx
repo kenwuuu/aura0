@@ -170,6 +170,11 @@ describe('defaultPanelPosition', () => {
     expect(defaultPanelPosition(1920)).toEqual({ x: 765, y: 60 });
   });
 
+  it("stops short of the room-link corner, where the tour's invite bubble hangs", () => {
+    // Centered would be x=445, whose right edge (835) runs under the bubble (x≈780).
+    expect(defaultPanelPosition(1280)).toEqual({ x: 370, y: 60 });
+  });
+
   it('never starts on top of the action-log column', () => {
     expect(defaultPanelPosition(900)).toEqual({ x: 296, y: 60 });
   });
