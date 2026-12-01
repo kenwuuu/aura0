@@ -8,8 +8,6 @@ import {
   MIN_ACTIVE_MINUTES,
   isSupportPromptEligible,
   markSupportPromptShown,
-  markSupportPromptSupported,
-  optOutOfSupportPrompt,
 } from './supportSchedule';
 
 /** How often the visible-time clock ticks. Coarse on purpose: this only needs minutes. */
@@ -23,9 +21,9 @@ function isDialogOpen(): boolean {
   return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
 }
 
-type Choice = 'support' | 'not-now' | 'never';
+type Choice = 'support' | 'not-now';
 
-function SupportCard({ onChoose }: { onChoose: (choice: Choice) => void }) {
+function SupportCard({ visits, onChoose }: { visits: number; onChoose: (choice: Choice) => void }) {
   // The Toaster's global toastOptions already give every toast its dark card,
   // border and padding, so this only lays out the content inside it.
   return (
@@ -40,8 +38,9 @@ function SupportCard({ onChoose }: { onChoose: (choice: Choice) => void }) {
       </button>
       <p className="mb-1 pr-6 font-semibold">Enjoying Aura?</p>
       <p className="mb-3 text-sm text-gray-300">
-        Aura is free and has no ads. Donations pay for the servers that run your games. If it's
-        earned a coffee, it'd mean a lot.
+        You've played on Aura {visits} times. It's free with no ads, and the servers that host your
+        games are paid for by players who chip in. If Aura's part of your game night, a coffee helps
+        keep it running.
       </p>
       <div className="flex items-center gap-2">
         <button
@@ -59,13 +58,6 @@ function SupportCard({ onChoose }: { onChoose: (choice: Choice) => void }) {
           Not now
         </button>
       </div>
-      <button
-        type="button"
-        onClick={() => onChoose('never')}
-        className="mt-2 text-xs text-gray-500 underline-offset-2 hover:text-gray-300 hover:underline"
-      >
-        Don't ask again
-      </button>
     </div>
   );
 }
@@ -77,15 +69,11 @@ function showSupportToast(priorVisits: number): void {
   const choose = (choice: Choice) => {
     toast.dismiss(TOAST_ID);
     posthog.capture('support_prompt_answered', { choice, prior_visits: priorVisits });
-    if (choice === 'support') {
-      markSupportPromptSupported();
-      openKofi('support-prompt');
-    } else if (choice === 'never') {
-      optOutOfSupportPrompt();
-    }
+    if (choice === 'support') openKofi('support-prompt');
   };
 
-  toast.custom(() => <SupportCard onChoose={choose} />, {
+  // This visit counts too: someone arriving with 3 prior visits is on their 4th.
+  toast.custom(() => <SupportCard visits={priorVisits + 1} onChoose={choose} />, {
     id: TOAST_ID,
     duration: TOAST_DURATION_MS,
   });

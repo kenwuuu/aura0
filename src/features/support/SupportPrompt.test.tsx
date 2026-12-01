@@ -94,14 +94,27 @@ describe('SupportPrompt', () => {
     expect(posthog.capture).toHaveBeenCalledWith('support_prompt_answered', { choice: 'support', prior_visits: MIN_PRIOR_VISITS });
   });
 
-  it('remembers "Don\'t ask again"', async () => {
+  it('names how many times they have played, and offers no permanent opt-out', async () => {
+    arriveWith(13);
+    renderApp();
+    await playFor(MIN_ACTIVE_MINUTES);
+
+    const card = await screen.findByRole('region', { name: 'Support Aura' });
+    expect(card).toHaveTextContent("You've played on Aura 14 times");
+    expect(screen.queryByRole('button', { name: /don't ask again/i })).not.toBeInTheDocument();
+  });
+
+  it('snoozes for 30 days once shown, whatever the answer', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     arriveWith(MIN_PRIOR_VISITS);
     renderApp();
     await playFor(MIN_ACTIVE_MINUTES);
 
-    await user.click(await screen.findByRole('button', { name: "Don't ask again" }));
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
 
-    expect(readSupportPromptState()?.optedOut).toBe(true);
+    const until = Date.parse(readSupportPromptState()?.snoozeUntil ?? '');
+    const days = (until - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThanOrEqual(30);
   });
 });
