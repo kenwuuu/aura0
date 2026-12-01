@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { GameActionsToolbar } from './GameActionsToolbar';
+import { GameActionsToolbar, defaultPanelPosition } from './GameActionsToolbar';
 import { renderWithGame } from '@/test/harness';
 import { getActionLog } from '@/features/action-log/actionLog';
 import { useTokenCardSearchStore } from './tokenCardSearchStore';
@@ -162,5 +162,15 @@ describe('GameActionsToolbar', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Reveal Hand' }));
 
     expect(player.getAllowViewHand()).toBe(false);
+  });
+});
+describe('defaultPanelPosition', () => {
+  it('centers the panel over the top of the board on wide screens', () => {
+    expect(defaultPanelPosition(1440)).toEqual({ x: 525, y: 60 });
+    expect(defaultPanelPosition(1920)).toEqual({ x: 765, y: 60 });
+  });
+
+  it('never starts on top of the action-log column', () => {
+    expect(defaultPanelPosition(900)).toEqual({ x: 296, y: 60 });
   });
 });

@@ -256,6 +256,23 @@ export function GameActionsContent({ style }: { style?: React.CSSProperties } = 
   );
 }
 
+/** Rendered width of the panel's single button row, near enough for centering. */
+const APPROX_PANEL_WIDTH = 390;
+/** Right of the action-log column: 8px margin + 280px panel + 8px gap. */
+const MIN_PANEL_X = 296;
+
+/**
+ * Where the panel starts for someone who has never dragged it (a dragged
+ * position persists and wins). Centered over the top of the board: the board
+ * fits itself to the window, so the life-total node in the playmat's top-left
+ * corner moves with the window size, and the old fixed `x: 296` sat on top of
+ * it at common desktop sizes. The middle of the playmat's top edge stays clear
+ * of the life total on the left and the piles on the right at any width.
+ */
+export function defaultPanelPosition(viewportWidth = window.innerWidth) {
+  return { x: Math.max(MIN_PANEL_X, Math.round((viewportWidth - APPROX_PANEL_WIDTH) / 2)), y: 60 };
+}
+
 export function GameActionsToolbar() {
   // Same readiness condition as GameActionsContent — don't render an empty
   // window frame before the game instance is wired.
@@ -263,9 +280,7 @@ export function GameActionsToolbar() {
   if (!ready) return null;
 
   return (
-    // Default position matches the toolbar's old fixed spot (8px margin + 280px
-    // action-log panel + 8px gap); it's now draggable and its position persists.
-    <FloatingPanel persistKey="game-actions-toolbar" defaultPosition={{ x: 296, y: 60 }} title="Game Actions">
+    <FloatingPanel persistKey="game-actions-toolbar" defaultPosition={defaultPanelPosition()} title="Game Actions">
       <GameActionsContent />
     </FloatingPanel>
   );
