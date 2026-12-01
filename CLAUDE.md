@@ -78,6 +78,8 @@ Unit tests: vitest + happy-dom + React Testing Library. Files live next to sourc
 
 E2e tests: Playwright under `tests/e2e/`. Write specs through `tests/e2e/harness/` (page objects, interactions, semantic waits, domain assertions, scenarios) — never raw selectors, `dragTo()`, `waitForTimeout`, or mouse teleports (`locator.click()`/`page.mouse.click()` jump straight to the target; hover-sensitive interactions need real incremental `page.mouse.move(x, y, { steps: N })` travel — see `mouseDrag`). Full contract in `docs/testing/e2e.md`; `tests/testing.md` has PileViewer/dnd-kit mechanics notes.
 
+**Memory limits.** Local runs are sized to fit a 16 GB machine: vitest uses at most 3 workers with a 2 GB heap each, Playwright 2 workers. Every `vitest run` and `playwright test` also takes a machine-wide lock (`scripts/test-lock.mjs`), so a second run — from another agent, worktree or terminal — prints `[test-lock] … Waiting` and starts when the first finishes. That's expected; don't work around it with `AURA_TEST_LOCK=off` unless the user asks. CI skips the lock.
+
 ## Additional Reference
 
 - `@tests/testing-react.md` — unit/component test conventions: query ladder, real-Yjs rule, mocking policy, harness

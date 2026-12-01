@@ -1,5 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 import { PHONE_VIEWPORT } from './tests/e2e/harness/viewports';
+import { acquireTestLockSync } from './scripts/test-lock.mjs';
+
+// Same machine-wide test lock as playwright.config.ts (see the note there).
+if (process.argv.includes('test') && !process.argv.includes('--list') && !process.env.TEST_WORKER_INDEX) {
+  acquireTestLockSync('playwright (preview)');
+}
 
 /**
  * Production-build ("preview") E2E lane — DISTINCT from `playwright.config.ts`,
