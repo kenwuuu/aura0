@@ -103,17 +103,20 @@ def iter_cards(path: Path) -> Iterator[dict]:
 
 def build(rows: Iterator[dict], out_dir: Path, source_updated_at: str) -> dict:
     """Write the shard tree into *out_dir* (replacing it) and return the meta."""
-    key_to_id: dict[str, str] = {}
-    cards: dict[str, dict] = {}
+    # Which printing a key resolves to is card_index's decision (KeyAssigner),
+    # the same one the droplet's index makes.
+    assigner = card_index.KeyAssigner()
+    trimmed: dict[str, dict] = {}
     for card in rows:
         if card_index.default_should_skip(card):
             continue
         card_id = card["id"]
-        for key in card_index.default_key_extractor(card):
-            if key and key not in key_to_id:  # first-wins, as card_index.build_artifacts
-                key_to_id[key] = card_id
-                if card_id not in cards:
-                    cards[card_id] = trim_card(card)
+        trimmed[card_id] = trim_card(card)
+        assigner.add(card_id, card, card_index.default_key_extractor(card))
+    key_to_id: dict[str, str] = assigner.finish()
+    # Only cards some key resolves to are served.
+    cards = {card_id: trimmed[card_id] for card_id in set(key_to_id.values())}
+    del trimmed
 
     key_buckets: list[dict[str, str]] = [{} for _ in range(KEY_SHARDS)]
     for key, card_id in key_to_id.items():
