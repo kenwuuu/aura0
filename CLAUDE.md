@@ -4,12 +4,14 @@
 
 Aura is a **Magic: The Gathering tabletop app**. Players share 
 a collaborative whiteboard via WebRTC/WebSockets — there is no backend for 
-game state. Game state is stored locally in **Yjs CRDTs**. The 
-only backend is a card-import API (Aura backend → Scryfall fallback) and the 
-WebSocket server that both live on the same DigitalOcean server. That
-backend lives in this repo at `mtg_card_search/` — a Python/FastAPI service
-with its own venv, tests, and deployment
-docs. 
+game state. Game state is stored locally in **Yjs CRDTs**. The
+only backends are the card lookup API (Aura → Scryfall fallback) and the
+WebSocket relay on a DigitalOcean droplet. Since 2026-12-01 the card API is the
+`aura0-cards` Cloudflare Worker (`workers/card-search/`): static-asset shards
+rebuilt daily from Scryfall by `.github/workflows/card-data-refresh.yml`, routed
+onto the droplet's hostname at `/v1/*`. `mtg_card_search/` (Python/FastAPI) is
+the retired droplet implementation; its `card_index.py` still defines the key
+rules the Worker's builder imports, so edit it there.
 
 ## Commands
 

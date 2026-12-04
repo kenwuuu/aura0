@@ -1,0 +1,4 @@
+data/
+data.tmp/
+default_cards.jsonl.gz
+__pycache__/
