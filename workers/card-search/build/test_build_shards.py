@@ -114,3 +114,32 @@ def test_hash_vectors_match_committed_file():
         VECTORS.parent.mkdir(parents=True, exist_ok=True)
         VECTORS.write_text(json.dumps(vectors, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     assert json.loads(VECTORS.read_text(encoding="utf-8")) == vectors
+
+@pytest.mark.parametrize('reverse', [False, True])
+def test_card_and_language_collisions_match_both_indexes(tmp_path, reverse):
+    rows = []
+    for name, set_code in [('Coruscation Mage', 'blb'), ('Sicarian Infiltrator', '40k')]:
+        rows.extend([
+            dict(id=name + '-token', name=name, set='t' + set_code, collector_number='1', layout='token', lang='en'),
+            dict(id=name, name=name, set=set_code, collector_number='1', layout='normal', lang='en'),
+        ])
+    rows.extend([
+        dict(id='ral-ja', name='Ral, Storm Conduit', set='war', collector_number='211', layout='normal', lang='ja', printed_name='嵐の伝導者、ラル'),
+        dict(id='ral-en', name='Ral, Storm Conduit', set='war', collector_number='211', layout='normal', lang='en'),
+        dict(id='banana', name='Banana', set='t', collector_number='2', layout='token', lang='en'),
+    ])
+    if reverse:
+        rows.reverse()
+    (tmp_path / 'default_cards.ndjson').write_text(''.join(json.dumps(c) + '\n' for c in rows))
+    card_index.build_artifacts(tmp_path, 'default_cards')
+    bs.build(iter(rows), tmp_path / 'out', '2026-12-04')
+    expected = _droplet_index(tmp_path)
+    for key, card_id in expected.items():
+        assert _resolve(tmp_path / 'out', key)['id'] == card_id
+    assert _resolve(tmp_path / 'out', 'Coruscation Mage')['id'] == 'Coruscation Mage'
+    assert _resolve(tmp_path / 'out', 'Sicarian Infiltrator')['id'] == 'Sicarian Infiltrator'
+    assert _resolve(tmp_path / 'out', 'Ral, Storm Conduit')['id'] == 'ral-en'
+    assert _resolve(tmp_path / 'out', 'war211')['id'] == 'ral-en'
+    assert _resolve(tmp_path / 'out', 'tblb1')['id'] == 'Coruscation Mage-token'
+    assert _resolve(tmp_path / 'out', '嵐の伝導者、ラル')['id'] == 'ral-ja'
+    assert _resolve(tmp_path / 'out', 'Banana')['id'] == 'banana'
