@@ -17,6 +17,7 @@
  */
 
 import { Fragment } from 'react';
+import { TokenColorMenu } from '@/features/keyword-tokens/TokenColorMenu';
 import { useContextMenuStore } from './contextMenuStore';
 import { getMenuActionsForTarget, type MenuTarget } from './hotkeys';
 import { dispatchGameAction } from './gameActions';
@@ -175,6 +176,7 @@ export function GameContextMenu() {
         // real outside pointer-down or Escape — never on focus movement.
         onFocusOutside={(e) => e.preventDefault()}
       >
+        {target?.kind === 'token' && <TokenColorMenu tokenId={target.id} />}
         {target && rows.map((hotkey, index) => (
           <Fragment key={`${hotkey.action}-${index}`}>
             <DropdownMenuItem

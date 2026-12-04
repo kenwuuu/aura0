@@ -14,3 +14,5 @@ poison, experience, energy, the monarch, or whatever your table needs.
 
 Each counter gets the same **−** / **+** controls, plus an **×** to remove it
 when the game moves on.
+
+To distinguish counters by color, right-click (or tap) one of your counters and choose **Counter color**. Pick a named color from the palette. This works for +1/+1 counters as well as other counter types, and everyone at the table sees the chosen color.
