@@ -58,6 +58,52 @@ def test_duplicate_name_is_first_wins(tmp_path):
     assert read_card_at(ds.ndjson_path, offset)["id"] == "a"  # first printing wins
 
 
+# Printings that exist only in another language come first in the file, as the
+# Klingon Star Trek cards and Spanish/Japanese promos do in default_cards.
+LANG_CARDS = [
+    {"id": "chang-tlh", "oracle_id": "o-chang", "lang": "tlh", "name": "General Chang, Cold Warrior",
+     "printed_name": "ghIntaq chang", "set": "trk", "collector_number": "437", "layout": "normal"},
+    {"id": "moon-ja", "oracle_id": "o-moon", "lang": "ja", "name": "Blood Moon",
+     "set": "bchr", "collector_number": "46", "layout": "normal"},
+    {"id": "chang-other", "oracle_id": "o-chang", "lang": "en", "name": "General Chang, Cold Warrior",
+     "set": "ptrk", "collector_number": "1", "layout": "normal"},
+    {"id": "chang-en", "oracle_id": "o-chang", "lang": "en", "name": "General Chang, Cold Warrior",
+     "set": "trk", "collector_number": "415", "layout": "normal"},
+    {"id": "moon-en", "oracle_id": "o-moon", "lang": "en", "name": "Blood Moon",
+     "set": "8ed", "collector_number": "178", "layout": "normal"},
+    {"id": "only-es", "oracle_id": "o-only", "lang": "es", "name": "Spanish Only",
+     "set": "psal", "collector_number": "D5", "layout": "normal"},
+    {"id": "rev-ja", "lang": "ja", "name": "Flip Thing // Flip Thing", "set": "sld", "collector_number": "9",
+     "layout": "reversible_card", "card_faces": [{"oracle_id": "o-rev"}, {"oracle_id": "o-rev"}]},
+    {"id": "rev-en", "lang": "en", "name": "Flip Thing // Flip Thing", "set": "sld", "collector_number": "8",
+     "layout": "reversible_card", "card_faces": [{"oracle_id": "o-rev"}, {"oracle_id": "o-rev"}]},
+]
+
+
+def test_an_english_name_resolves_to_an_english_printing(tmp_path):
+    ds = build_and_load(tmp_path, LANG_CARDS)
+    card = lambda key: read_card_at(ds.ndjson_path, ds.get_offset(key))["id"]
+    assert card("bloodmoon") == "moon-en"
+    # Among English printings the first in the file still wins.
+    assert card("generalchang,coldwarrior") == "chang-other"
+
+
+def test_a_foreign_only_printing_resolves_to_the_english_card(tmp_path):
+    ds = build_and_load(tmp_path, LANG_CARDS)
+    card = lambda key: read_card_at(ds.ndjson_path, ds.get_offset(key))["id"]
+    # trk437 exists only in Klingon: serve the English card, from the same set.
+    assert card("trk437") == "chang-en"
+    assert card("ghintaqchang") == "chang-en"
+    assert card("bchr46") == "moon-en"          # no English printing in bchr: any
+    assert card("sld9") == "rev-en"             # oracle id read from the faces
+
+
+def test_a_card_with_no_english_printing_keeps_its_own(tmp_path):
+    ds = build_and_load(tmp_path, LANG_CARDS)
+    assert read_card_at(ds.ndjson_path, ds.get_offset("spanishonly"))["id"] == "only-es"
+    assert read_card_at(ds.ndjson_path, ds.get_offset("psald5"))["id"] == "only-es"
+
+
 def test_art_series_is_skipped(tmp_path):
     ds = build_and_load(tmp_path, CARDS)
     assert ds.get_offset("foxglove") is None

@@ -52,7 +52,8 @@ OFFSETS_TYPECODE = "Q"
 # the artifacts self-invalidating.
 #
 # v2: also index the full "Front // Back" name of two-faced cards.
-KEY_SCHEMA_VERSION = 2
+# v3: keys resolve to an English printing whenever one exists (KeyAssigner).
+KEY_SCHEMA_VERSION = 3
 
 
 def normalize_key(raw: str) -> str:
@@ -87,6 +88,74 @@ def default_key_extractor(data: dict) -> Iterable[str]:
     yield normalize_key(f'{data["set"]}{data["collector_number"]}')
 
 
+def _oracle_id(data: dict) -> Optional[str]:
+    # Reversible cards carry the oracle id per face, not at the top level.
+    if data.get("oracle_id"):
+        return data["oracle_id"]
+    for face in data.get("card_faces") or ():
+        if face.get("oracle_id"):
+            return face["oracle_id"]
+    return None
+
+
+class KeyAssigner:
+    """Decides which printing each lookup key resolves to.
+
+    Scryfall's default_cards holds one row per printing, in English where one
+    exists, but some printings exist only in another language: the Klingon
+    Star Trek cards (trk 436-445), Spanish/Japanese/French promos, Phyrexian
+    Secret Lairs. With plain first-wins, whichever printing came first in the
+    file owned a key, so `Blood Moon` returned a Japanese card and `trk437` a
+    Klingon one. The app is English, so:
+
+    1. An English printing beats a non-English one for any key; among
+       printings of the same language, the first in the file still wins.
+    2. A key only a non-English printing provides (its set+collector number,
+       a foreign printed name) resolves to an English printing of the same
+       card, from the same set when there is one, else the first in the file.
+       Only a card with no English printing at all keeps its foreign one.
+
+    `handle` is whatever the caller stores per card: a byte offset for the
+    droplet's index, a card id for the Worker's shards.
+    """
+
+    def __init__(self) -> None:
+        self.owner: dict[str, object] = {}
+        self._foreign: dict[object, tuple[Optional[str], Optional[str]]] = {}
+        self._english_by_oracle_set: dict[tuple[str, str], object] = {}
+        self._english_by_oracle: dict[str, object] = {}
+
+    def add(self, handle: object, data: dict, keys: Iterable[str]) -> None:
+        english = data.get("lang", "en") == "en"
+        oracle = _oracle_id(data)
+        if english:
+            if oracle:
+                self._english_by_oracle_set.setdefault((oracle, data.get("set")), handle)
+                self._english_by_oracle.setdefault(oracle, handle)
+        else:
+            self._foreign[handle] = (oracle, data.get("set"))
+        for key in keys:
+            if not key:
+                continue
+            current = self.owner.get(key)
+            if current is None or (english and current in self._foreign):
+                self.owner[key] = handle
+
+    def finish(self) -> dict[str, object]:
+        """The final key -> handle map (call once, after every card is added)."""
+        for key, handle in self.owner.items():
+            foreign = self._foreign.get(handle)
+            if foreign is None or foreign[0] is None:
+                continue
+            oracle, set_code = foreign
+            english = self._english_by_oracle_set.get((oracle, set_code))
+            if english is None:
+                english = self._english_by_oracle.get(oracle)
+            if english is not None:
+                self.owner[key] = english
+        return self.owner
+
+
 SkipFn = Callable[[dict], bool]
 KeyFn = Callable[[dict], Iterable[str]]
 
@@ -119,7 +188,7 @@ def build_artifacts(
     ndjson_path, marisa_path, offsets_path, meta_path = artifact_paths(data_dir, name)
     start = perf_counter()
 
-    key_to_offset: dict[str, int] = {}
+    assigner = KeyAssigner()
     offsets = array(OFFSETS_TYPECODE)
 
     with ndjson_path.open("rb") as f:
@@ -132,9 +201,8 @@ def build_artifacts(
             if should_skip(data):
                 continue
             offsets.append(offset)
-            for key in extract_keys(data):
-                if key not in key_to_offset:  # first-wins, like the old in-RAM build
-                    key_to_offset[key] = offset
+            assigner.add(offset, data, extract_keys(data))
+    key_to_offset = assigner.finish()
 
     trie = marisa_trie.RecordTrie(
         TRIE_FMT, ((k, (v,)) for k, v in key_to_offset.items())
