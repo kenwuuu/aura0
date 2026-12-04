@@ -23,6 +23,7 @@ import { addCardToBoard } from '@/features/battlefield/battlefieldActions';
 import { CardLookupService, toCard } from '@/infrastructure/cards';
 import { logAction } from '@/features/action-log/actionLog';
 import posthog from 'posthog-js';
+import { createCustomTokenCard } from './customToken';
 
 interface TokenCardSearchModalProps {
   cardLookup: CardLookupService;
@@ -37,6 +38,7 @@ export function TokenCardSearchModal({ cardLookup }: TokenCardSearchModalProps) 
   const screenToFlowPosition = useGameInstance((s) => s.screenToFlowPosition);
 
   const [cardName, setCardName] = useState('');
+  const [custom, setCustom] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -45,6 +47,7 @@ export function TokenCardSearchModal({ cardLookup }: TokenCardSearchModalProps) 
     if (isOpen) {
       setTimeout(() => inputRef.current?.focus(), 50);
       setCardName('');
+      setCustom(false);
       setError(null);
       setIsLoading(false);
     }
@@ -59,8 +62,9 @@ export function TokenCardSearchModal({ cardLookup }: TokenCardSearchModalProps) 
     setError(null);
 
     try {
-      const scryfallCard = await cardLookup.fetchCardByName(trimmed);
-      const card = toCard(scryfallCard, -1);
+      const card = custom
+        ? createCustomTokenCard(trimmed)
+        : toCard(await cardLookup.fetchCardByName(trimmed), -1);
 
       // Spawn in the center of the viewport (or at a default flow position).
       const center = screenToFlowPosition
@@ -94,17 +98,23 @@ export function TokenCardSearchModal({ cardLookup }: TokenCardSearchModalProps) 
         </DialogHeader>
         <form onSubmit={handleSubmit} className="px-6 pb-6">
           <div className="space-y-4">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={custom} disabled={isLoading}
+                onChange={(e) => { setCustom(e.target.checked); setError(null); }} />
+              Custom token (no printed card needed)
+            </label>
             <div className="mb-4">
               <label
                 htmlFor="token-card-search-input"
                 className="block mb-2 text-gray-400 text-md"
               >
-                Enter the exact token card name
+                {custom ? 'Token name' : 'Enter the exact token card name'}
               </label>
               <Input
                 ref={inputRef}
                 id="token-card-search-input"
                 type="text"
+                maxLength={custom ? 60 : undefined}
                 value={cardName}
                 onChange={(e) => setCardName(e.target.value)}
                 placeholder='e.g., "Soldier", "Dragon"'
