@@ -25,3 +25,36 @@ import { Page } from '@playwright/test';
 export async function blockAnalytics(page: Page): Promise<void> {
   await page.route('https://us.i.posthog.com/**', (route) => route.abort());
 }
+
+/**
+ * Answer the "Change printing" picker's Scryfall search with fixed printings,
+ * so a spec never depends on Scryfall's live data or rate limit. Every printing
+ * gets the same name as whatever card was searched for, and image URLs on a
+ * fake host (the browser shows a broken image; specs assert on `src`).
+ */
+export async function mockScryfallPrintings(
+  page: Page,
+  printings: Array<{ id: string; set_name: string; collector_number: string }>,
+): Promise<void> {
+  await page.route('https://api.scryfall.com/cards/search**', async (route) => {
+    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+    const name = q.replace(/^!"|"$/g, '');
+    await route.fulfill({
+      json: {
+        object: 'list',
+        has_more: false,
+        data: printings.map((p) => ({
+          ...p,
+          name,
+          lang: 'en',
+          released_at: '2026-10-02',
+          image_uris: {
+            small: `https://printings.test/${p.id}.jpg`,
+            normal: `https://printings.test/${p.id}.jpg`,
+            large: `https://printings.test/${p.id}.jpg`,
+          },
+        })),
+      },
+    });
+  });
+}

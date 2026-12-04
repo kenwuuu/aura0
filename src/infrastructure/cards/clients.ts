@@ -33,6 +33,12 @@ const SCRYFALL_CONFIG: CardApiClientConfig = {
     },
     bySet: (setCode, collectorNumber) =>
       `${SCRYFALL_BASE_URL}/cards/${encodeURIComponent(setCode)}/${encodeURIComponent(collectorNumber)}/en`,
+    // `!"name"` is an exact-name match; `unique=prints` lists every printing
+    // rather than one per card. Scryfall search defaults to English printings.
+    printings: (name) =>
+      `${SCRYFALL_BASE_URL}/cards/search?unique=prints&order=released&dir=desc&q=${encodeURIComponent(
+        `!"${name.replace(/"/g, '')}"`,
+      )}`,
   },
 };
 

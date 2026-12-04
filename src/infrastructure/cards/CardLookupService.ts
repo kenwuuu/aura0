@@ -106,6 +106,14 @@ export class CardLookupService {
   }
 
   /**
+   * Every printing of a card, newest first, for the "Change printing" picker.
+   * Scryfall only: the Aura backend serves one printing per name.
+   */
+  async fetchPrintings(name: string): Promise<ScryfallCard[]> {
+    return await this.fallback.fetchPrintings(name);
+  }
+
+  /**
    * Extract Scryfall IDs of any tokens this card creates.
    */
   extractTokenIds(card: ScryfallCard): string[] {

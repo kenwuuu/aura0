@@ -33,6 +33,7 @@ import { usePileViewerHotkeyStore } from '@/features/game-dock/pileViewerHotkeyS
 import { useGameInstance } from '@/app/stores/gameInstanceStore';
 import { requestRemovePlayer } from '@/features/player/removePlayer';
 import { isHiddenFacedown } from '@/features/battlefield/nodes/cardNodeLogic';
+import { canChangePrinting } from '@/features/battlefield/change-printing/changeCardPrinting';
 import { YDOC_CARDS_ON_BOARD } from '@/constants';
 import type { WhiteboardCard } from '@/features/battlefield/types';
 
@@ -48,6 +49,15 @@ function canPeekTarget(target: MenuTarget): boolean {
   if (!yDoc || !playerId) return false;
   const card = yDoc.getMap<WhiteboardCard>(YDOC_CARDS_ON_BOARD).get(target.id);
   return !!card && card.ownerId === playerId && isHiddenFacedown(card);
+}
+
+// "Change printing" needs a card it can name. A hidden face-down card can't
+// offer it: the picker lists the card's printings, which would reveal it.
+function canChangePrintingTarget(target: MenuTarget): boolean {
+  if (target.kind !== 'battlefieldCard') return false;
+  const { yDoc } = useGameInstance.getState();
+  if (!yDoc) return false;
+  return canChangePrinting(yDoc.getMap<WhiteboardCard>(YDOC_CARDS_ON_BOARD).get(target.id));
 }
 
 export function GameContextMenu() {
@@ -78,6 +88,7 @@ export function GameContextMenu() {
     .filter((row) => viaTouch || !row.touchMenuOnly)
     // The Peek row is state-conditional: only on your own facedown cards.
     .filter((row) => row.action !== 'peek' || (!!target && canPeekTarget(target)))
+    .filter((row) => row.action !== 'changePrinting' || (!!target && canChangePrintingTarget(target)))
     // Opponent-health menus drop the self-targeting life rows; they show only
     // the Remove row appended below.
     .filter(() => !isOpponentHealth)

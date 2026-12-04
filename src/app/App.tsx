@@ -41,6 +41,7 @@ import { GameActionsToolbar } from '@/features/game-actions/GameActionsToolbar';
 import { NumberPromptManager } from '@/features/game-actions/NumberPromptManager';
 import { ConfirmDialogManager } from '@/app/ConfirmDialogManager';
 import { TokenCardSearchModal } from '@/features/game-actions/TokenCardSearchModal';
+import { ChangePrintingDialog } from '@/features/battlefield/change-printing/ChangePrintingDialog';
 import { MobileTokenTray } from '@/features/game-actions/MobileTokenTray';
 import { Toaster } from '@/shared/ui/sonner';
 import { AnnouncementsService } from '@/shared/services/announcements/AnnouncementsService';
@@ -208,6 +209,7 @@ export function App({ yDoc, yjsNetworkProvider, player, roomManager, playerId, c
       <NumberPromptManager />
       <ConfirmDialogManager />
       <TokenCardSearchModal cardLookup={cardLookup} />
+      <ChangePrintingDialog cardLookup={cardLookup} />
       <MobileTokenTray />
       <CardPreview />
       <GameContextMenu />

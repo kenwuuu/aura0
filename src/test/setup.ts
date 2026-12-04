@@ -12,6 +12,7 @@ import { usePileViewerHotkeyStore } from '@/features/game-dock/pileViewerHotkeyS
 import { useScryStore } from '@/features/game-dock/scryStore';
 import { useSurveilStore } from '@/features/game-dock/surveilStore';
 import { useTokenCardSearchStore } from '@/features/game-actions/tokenCardSearchStore';
+import { useChangePrintingStore } from '@/features/battlefield/change-printing/changePrintingStore';
 import { useNumberPromptStore } from '@/features/game-actions/numberPromptStore';
 import { useConfirmStore } from '@/app/stores/confirmStore';
 
@@ -38,6 +39,7 @@ afterEach(() => {
   useScryStore.setState({ requested: false });
   useSurveilStore.setState({ requested: false });
   useTokenCardSearchStore.setState({ isOpen: false });
+  useChangePrintingStore.setState({ cardId: null });
   useNumberPromptStore.setState({ request: null });
   useConfirmStore.setState({ request: null });
   useSettingsStore.setState({

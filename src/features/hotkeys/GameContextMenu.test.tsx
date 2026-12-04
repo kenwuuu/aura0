@@ -5,6 +5,7 @@ import { GameContextMenu } from './GameContextMenu';
 import { useContextMenuStore } from './contextMenuStore';
 import { HotkeyContext } from './hotkeys';
 import { usePileViewerHotkeyStore } from '@/features/game-dock/pileViewerHotkeyStore';
+import { useChangePrintingStore } from '@/features/battlefield/change-printing/changePrintingStore';
 import { renderWithGame } from '@/test/harness';
 import { YDOC_CARDS_ON_BOARD } from '@/constants';
 import type { WhiteboardCard } from '@/features/battlefield/types';
@@ -95,6 +96,32 @@ describe('GameContextMenu', () => {
     });
 
     expect(await screen.findByRole('menuitem', { name: /^Peek\b/ })).toBeInTheDocument();
+  });
+
+  it('offers Change printing on a face-up card and opens the picker for that card', async () => {
+    const user = userEvent.setup();
+    const { yDoc } = renderWithGame(<GameContextMenu />);
+    yDoc.getMap<WhiteboardCard>(YDOC_CARDS_ON_BOARD).set('card-1', makeCard());
+
+    act(() => {
+      useContextMenuStore.getState().openMenu({ target: { kind: 'battlefieldCard', id: 'card-1' }, x: 10, y: 10 });
+    });
+    await user.click(await screen.findByRole('menuitem', { name: /^Change printing/ }));
+
+    expect(useChangePrintingStore.getState().cardId).toBe('card-1');
+    expect(useContextMenuStore.getState().isOpen).toBe(false);
+  });
+
+  it('hides Change printing on a hidden face-down card (the picker would reveal it)', async () => {
+    const { yDoc } = renderWithGame(<GameContextMenu />);
+    yDoc.getMap<WhiteboardCard>(YDOC_CARDS_ON_BOARD).set('card-1', makeCard({ isFlipped: true }));
+
+    act(() => {
+      useContextMenuStore.getState().openMenu({ target: { kind: 'battlefieldCard', id: 'card-1' }, x: 10, y: 10 });
+    });
+
+    await screen.findByRole('menuitem', { name: /^Tap\b/ });
+    expect(screen.queryByRole('menuitem', { name: /^Change printing/ })).not.toBeInTheDocument();
   });
 
   it('hides the Peek row on a face-up card (nothing hidden to reveal)', async () => {
