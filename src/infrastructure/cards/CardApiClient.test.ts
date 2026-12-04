@@ -305,3 +305,32 @@ describe('CardApiClient — when the printing and the name disagree', () => {
     expect(result.failedItems).toEqual([]);
   });
 });
+
+describe('exact printing recovery', () => {
+  it.each([
+    ['Bountiful Promenade', '2440'], ['Forest', '2442'], ['Plains', '2441'],
+    ['Soul Warden', '2435'], ['Grand Crescendo', '2432'], ['Cultivate', '2437'],
+    ['Break Down', '2436'], ['Song of the Worldsoul', '2434'], ['Finale of Devastation', '2438'],
+  ])('preserves %s Secret Lair art when Aura misses the printing', async (name, number) => {
+    const fetch = vi.fn().mockResolvedValue(httpResponse(404));
+    vi.stubGlobal('fetch', fetch);
+    const printingFallback = vi.fn().mockResolvedValue({ id: `sld-${number}`, name });
+    const client = new CardApiClient({ ...CONFIG, printingFallback });
+    const result = await client.fetchImagesForList([
+      { count: 1, name, setCode: 'sld', collectorNumber: number },
+    ], undefined, 0);
+    expect(result.results[0].scryfallId).toBe(`sld-${number}`);
+    expect(printingFallback).toHaveBeenCalledWith('sld', number);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('still resolves by name when both sources lack the printing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(httpResponse(404)).mockResolvedValue(httpResponse(200)));
+    const client = new CardApiClient({ ...CONFIG, printingFallback: vi.fn().mockRejectedValue(new Error('missing')) });
+    const result = await client.fetchImagesForList([
+      { count: 1, name: 'Sol Ring', setCode: 'sld', collectorNumber: 'missing' },
+    ], undefined, 0);
+    expect(result.results[0].name).toBe('Sol Ring');
+    expect(result.failedItems).toEqual([]);
+  });
+});
