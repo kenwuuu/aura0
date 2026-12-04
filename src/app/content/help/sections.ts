@@ -37,6 +37,7 @@ import playingYourFirstCard from './playing-your-first-card.md?raw';
 import movingCardsBetweenZones from './moving-cards-between-zones.md?raw';
 import faceDownCards from './face-down-cards.md?raw';
 import copiesAndTokens from './copies-and-tokens.md?raw';
+import changingAPrinting from './changing-a-printing.md?raw';
 import counters from './counters.md?raw';
 import addingAndRemovingCards from './adding-and-removing-cards.md?raw';
 import tappingAndUntapping from './tapping-and-untapping.md?raw';
@@ -138,6 +139,13 @@ export const HELP_SECTIONS = [
     title: 'Copies and tokens',
     keywords: ['copy', 'clone', 'token', 'treasure', 'steal', 'gain control', 'threaten', 'populate'],
     body: copiesAndTokens,
+  },
+  {
+    id: 'changing-a-printing',
+    group: 'Cards',
+    title: "Changing a card's printing",
+    keywords: ['printing', 'print', 'art', 'version', 'set', 'edition', 'alternate art', 'showcase', 'borderless'],
+    body: changingAPrinting,
   },
   {
     id: 'counters',

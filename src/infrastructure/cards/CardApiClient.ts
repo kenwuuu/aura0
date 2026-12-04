@@ -8,6 +8,12 @@ export type CardApiEndpoints = {
   byId: (id: string) => string;
   byName: (name: string, attemptNumber: number) => string;
   bySet: (setCode: string, collectorNumber: string) => string;
+  /**
+   * Every printing of the card with this exact name, as a Scryfall-style list
+   * (`{ data: ScryfallCard[] }`). Optional: only Scryfall can answer it — the
+   * Aura backend indexes one printing per name.
+   */
+  printings?: (name: string) => string;
 };
 
 /**
@@ -236,6 +242,28 @@ export class CardApiClient {
       retries,
       `Card "${nameForLogging ?? `${setCode}/${collectorNumber}`}"`,
     );
+  }
+
+  /**
+   * Every printing of a card, newest first. An empty list when the backend
+   * knows no card by that name.
+   *
+   * Goes through the same queue and throttle handling as every other lookup,
+   * so opening the picker repeatedly can't push this client over its rate.
+   */
+  async fetchPrintings(name: string): Promise<ScryfallCard[]> {
+    const urlFor = this.config.endpoints.printings;
+    if (!urlFor) throw new Error(`[${this.config.name}] has no printings endpoint`);
+    try {
+      const list = (await this.request(urlFor(name), `Printings of "${name}"`)) as unknown as {
+        data?: ScryfallCard[];
+      };
+      return list.data ?? [];
+    } catch (err) {
+      // Scryfall's search answers "no cards matched" with a 404.
+      if (err instanceof CardApiError && err.reason === 'not_found') return [];
+      throw err;
+    }
   }
 
   /**

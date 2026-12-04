@@ -305,3 +305,27 @@ describe('CardApiClient — when the printing and the name disagree', () => {
     expect(result.failedItems).toEqual([]);
   });
 });
+
+describe('CardApiClient — fetchPrintings', () => {
+  const withPrintings: CardApiClientConfig = {
+    ...CONFIG,
+    endpoints: { ...CONFIG.endpoints, printings: (name) => `https://cards.test/search?q=${encodeURIComponent(name)}` },
+  };
+
+  it("returns the list's cards", async () => {
+    const data = [{ id: 'a', name: 'Sol Ring' }, { id: 'b', name: 'Sol Ring' }];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ...httpResponse(200), json: async () => ({ data }) }));
+
+    expect(await new CardApiClient(withPrintings).fetchPrintings('Sol Ring')).toEqual(data);
+  });
+
+  it('treats a 404 (no card matched the search) as no printings', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(httpResponse(404)));
+
+    expect(await new CardApiClient(withPrintings).fetchPrintings('Not A Card')).toEqual([]);
+  });
+
+  it('throws for a backend without a printings endpoint', async () => {
+    await expect(new CardApiClient(CONFIG).fetchPrintings('Sol Ring')).rejects.toThrow(/no printings endpoint/);
+  });
+});

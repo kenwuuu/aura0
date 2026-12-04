@@ -419,6 +419,18 @@ export const HOTKEYS: Hotkey[] = [
     action: 'removeCounter',
   },
   {
+    // Pointer-only (no key binding): opens a picker of every printing of the
+    // card and swaps the board card's art to the chosen one, for everyone.
+    // GameContextMenu hides the row on a hidden face-down card (the picker
+    // would reveal it); `canChangePrinting` gates the executor the same way.
+    key: '',
+    keys: [],
+    context: ['battlefield'],
+    shortDescription: 'Change printing',
+    longDescription: 'Switch this card to another printing (set, art, frame)',
+    action: 'changePrinting',
+  },
+  {
     key: 'K',
     keys: ['k'],
     context: ['battlefield'],

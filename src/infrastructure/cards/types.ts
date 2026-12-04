@@ -7,6 +7,13 @@ export type ScryfallCard = {
   type_line?: string;
   image_uris?: CardImageUris;
   oracle_text?: string;
+  /** Printing details, shown by the "Change printing" picker. */
+  set?: string;
+  set_name?: string;
+  collector_number?: string;
+  released_at?: string;
+  /** Scryfall language code; a few printings exist only in another language. */
+  lang?: string;
   card_faces?: Array<{
     image_uris?: CardImageUris;
   }>;

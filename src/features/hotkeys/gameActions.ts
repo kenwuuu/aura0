@@ -20,6 +20,8 @@ import { useContextMenuStore } from './contextMenuStore';
 import { useCardPreviewStore } from '@/features/card-preview/cardPreviewStore';
 import { executeBattlefieldCardAction } from '@/features/battlefield/battlefieldCardActions';
 import { isHiddenFacedown } from '@/features/battlefield/nodes/cardNodeLogic';
+import { canChangePrinting } from '@/features/battlefield/change-printing/changeCardPrinting';
+import { useChangePrintingStore } from '@/features/battlefield/change-printing/changePrintingStore';
 import { spawnTokenAtPosition } from '@/features/battlefield/spawnToken';
 import { playCardFromPile } from '@/features/battlefield/battlefieldActions';
 import { applyTokenDelta } from '@/features/battlefield/nodes/tokenNodeLogic';
@@ -392,12 +394,22 @@ function confirmThenDelete(
  * and by `GameContextMenu` on item click — the only two callers, so both
  * always agree on what an action does.
  */
+function executeOpenPrintingPicker(cardId: string): void {
+  useContextMenuStore.getState().close();
+  const { yDoc } = useGameInstance.getState();
+  const card = yDoc?.getMap<WhiteboardCard>(YDOC_CARDS_ON_BOARD).get(cardId);
+  if (canChangePrinting(card)) useChangePrintingStore.getState().open(cardId);
+}
+
 export function dispatchGameAction(action: string, target: MenuTarget): void {
   switch (target.kind) {
     case 'battlefieldCard': {
       // Peek is a local-only preview, not a board mutation, so it's handled
       // here rather than in executeBattlefieldCardAction (which owns Yjs writes).
       if (action === 'peek') { executePeek(target.id); return; }
+      // Opens a picker for this one card — not a board write, and never fanned
+      // out over a selection. changeCardPrinting applies the choice.
+      if (action === 'changePrinting') { executeOpenPrintingPicker(target.id); return; }
       const { yDoc, playerId } = useGameInstance.getState();
       if (!yDoc || !playerId) return;
       const yCards = yDoc.getMap<WhiteboardCard>(YDOC_CARDS_ON_BOARD);

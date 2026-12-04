@@ -16,6 +16,7 @@ export type ActionLogType =
   | 'sick'
   | 'flip'
   | 'copy'
+  | 'change_printing'
   | 'delete'
   | 'spawn_token'
   | 'health'
