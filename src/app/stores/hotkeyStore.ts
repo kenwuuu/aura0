@@ -38,6 +38,7 @@ interface HotkeyStore {
   // action set. Empty means "no group"; a single action then targets the
   // hovered/clicked card alone.
   selectedCardIds: Set<string>;
+  selectedTokenIds: Set<string>;
 
   // Modal states (disable hotkeys / switch scopes when modals are open).
   isModalOpen: boolean;
@@ -50,6 +51,7 @@ interface HotkeyStore {
   setHoveredToken: (tokenId: string | null) => void;
   setHoveredPileViewerCard: (cardId: string | null, context: HotkeyContext | null) => void;
   setSelectedCardIds: (ids: Set<string>) => void;
+  setSelectedTokenIds: (ids: Set<string>) => void;
   setModalOpen: (isOpen: boolean) => void;
   setAddCardModalOpen: (isOpen: boolean) => void;
   reset: () => void;
@@ -58,6 +60,7 @@ interface HotkeyStore {
 export const useHotkeyStore = create<HotkeyStore>((set) => ({
   hoverTarget: null,
   selectedCardIds: new Set<string>(),
+  selectedTokenIds: new Set<string>(),
   isModalOpen: false,
   addCardModalOpen: false,
 
@@ -80,10 +83,11 @@ export const useHotkeyStore = create<HotkeyStore>((set) => ({
     }),
 
   setSelectedCardIds: (ids) => set({ selectedCardIds: ids }),
+  setSelectedTokenIds: (ids) => set({ selectedTokenIds: ids }),
 
   setModalOpen: (isOpen) => set({ isModalOpen: isOpen }),
 
   setAddCardModalOpen: (isOpen) => set({ addCardModalOpen: isOpen }),
 
-  reset: () => set({ hoverTarget: null, selectedCardIds: new Set<string>() }),
+  reset: () => set({ hoverTarget: null, selectedCardIds: new Set<string>(), selectedTokenIds: new Set<string>() }),
 }));

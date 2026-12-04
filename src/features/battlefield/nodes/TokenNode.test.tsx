@@ -154,3 +154,15 @@ describe('TokenNode — rendering', () => {
     expect(container.firstChild).toHaveAttribute('title', 'Flying');
   });
 });
+
+it('adjusts selected counters with a click but leaves modifier selection clicks unchanged', () => {
+  const { yTokens } = renderToken(makeToken({ ownerId: LOCAL_PLAYER, count: 2 }));
+  yTokens.set('second', makeToken({ id: 'second', ownerId: LOCAL_PLAYER, count: 5 }));
+  useHotkeyStore.getState().setSelectedTokenIds(new Set([NODE_ID, 'second']));
+  const node = screen.getByTestId('battlefield-token');
+  fireEvent.click(node, { ctrlKey: true });
+  expect(yTokens.get(NODE_ID)?.count).toBe(2);
+  clickAt(node, 2);
+  expect(yTokens.get(NODE_ID)?.count).toBe(3);
+  expect(yTokens.get('second')?.count).toBe(6);
+});

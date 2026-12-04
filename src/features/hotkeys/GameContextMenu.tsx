@@ -71,9 +71,7 @@ export function GameContextMenu() {
   const isOpponentHealth =
     target?.kind === 'health' && target.ownerId !== localPlayerId;
 
-  // `touchMenuOnly` rows (a token's +1/-1) only belong in the menu on touch,
-  // where there's no hover-and-click affordance — desktop right-click hides
-  // them. See the `touchMenuOnly` doc on the Hotkey type.
+  // Some actions only need menu entries on touch; the catalog marks these.
   const rows = (target ? getMenuActionsForTarget(target) : [])
     .filter((row) => viaTouch || !row.touchMenuOnly)
     // The Peek row is state-conditional: only on your own facedown cards.

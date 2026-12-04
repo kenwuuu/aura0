@@ -22,7 +22,7 @@ import { executeBattlefieldCardAction } from '@/features/battlefield/battlefield
 import { isHiddenFacedown } from '@/features/battlefield/nodes/cardNodeLogic';
 import { spawnTokenAtPosition } from '@/features/battlefield/spawnToken';
 import { playCardFromPile } from '@/features/battlefield/battlefieldActions';
-import { applyTokenDelta } from '@/features/battlefield/nodes/tokenNodeLogic';
+import { adjustTokenCounts } from '@/features/battlefield/adjustTokenCounts';
 import { usePileViewerHotkeyStore } from '@/features/game-dock/pileViewerHotkeyStore';
 import { usePileViewerOpenStore } from '@/features/game-dock/pileViewerOpenStore';
 import { useScryStore } from '@/features/game-dock/scryStore';
@@ -152,13 +152,7 @@ function executeTokenAction(action: string, tokenId: string): void {
 
   if (action !== 'tokenIncrement' && action !== 'tokenDecrement') return;
   const delta = action === 'tokenIncrement' ? 1 : -1;
-  // Adjust the count in place, mirroring the click-to-adjust path
-  // (`applyTokenDelta`, used by TokenNode). Decrementing to 0 or below no
-  // longer deletes the token — removal is only ever the explicit `tokenDelete`
-  // (Backspace / the menu's Delete row).
-  const next = applyTokenDelta(token.count, delta);
-  yTokens.set(tokenId, { ...token, count: next });
-  logAction(yDoc, { actorId: playerId, type: 'token_count', text: `set a ${token.title} token to ${next}` });
+  adjustTokenCounts(yTokens, tokenId, playerId, delta);
 }
 
 /** Global/board actions: draw, shuffle, mulligan, add-card, untap-all, and

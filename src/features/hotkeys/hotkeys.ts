@@ -450,7 +450,6 @@ export const HOTKEYS: Hotkey[] = [
     shortDescription: '+1',
     longDescription: '+1',
     action: 'tokenIncrement',
-    touchMenuOnly: true,
   },
   {
     key: '↓',
@@ -459,7 +458,6 @@ export const HOTKEYS: Hotkey[] = [
     shortDescription: '-1',
     longDescription: '-1',
     action: 'tokenDecrement',
-    touchMenuOnly: true,
   },
   {
     key: 'Back',

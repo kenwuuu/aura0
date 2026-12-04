@@ -800,3 +800,14 @@ describe('dispatchGameAction', () => {
     });
   });
 });
+
+it('dispatches counter adjustments across the owned selection', () => {
+  const { yDoc } = seed();
+  const tokens = yDoc.getMap<KeywordToken>(YDOC_KEYWORD_TOKENS);
+  tokens.set('a', makeToken({ id: 'a', count: 1 }));
+  tokens.set('b', makeToken({ id: 'b', count: 3 }));
+  useHotkeyStore.getState().setSelectedTokenIds(new Set(['a', 'b']));
+  dispatchGameAction('tokenDecrement', { kind: 'token', id: 'a' });
+  expect(tokens.get('a')?.count).toBe(0);
+  expect(tokens.get('b')?.count).toBe(2);
+});
