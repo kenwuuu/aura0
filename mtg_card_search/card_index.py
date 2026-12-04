@@ -52,7 +52,7 @@ OFFSETS_TYPECODE = "Q"
 # the artifacts self-invalidating.
 #
 # v2: also index the full "Front // Back" name of two-faced cards.
-KEY_SCHEMA_VERSION = 2
+KEY_SCHEMA_VERSION = 3
 
 
 def normalize_key(raw: str) -> str:
@@ -85,6 +85,16 @@ def default_key_extractor(data: dict) -> Iterable[str]:
     if printed:
         yield printed
     yield normalize_key(f'{data["set"]}{data["collector_number"]}')
+
+
+def lookup_priority(data: dict) -> tuple[bool, bool]:
+    """Prefer playable cards over same-name tokens, then English printings.
+
+    Keep tokens and other languages indexed under their unique keys. Equal
+    candidates retain source order; both index builders share this policy.
+    """
+    is_token = "token" in data.get("layout", "") or "Token" in data.get("type_line", "")
+    return (is_token, data.get("lang", "en") != "en")
 
 
 SkipFn = Callable[[dict], bool]
@@ -120,6 +130,7 @@ def build_artifacts(
     start = perf_counter()
 
     key_to_offset: dict[str, int] = {}
+    priorities: dict[str, tuple[bool, bool]] = {}
     offsets = array(OFFSETS_TYPECODE)
 
     with ndjson_path.open("rb") as f:
@@ -133,8 +144,10 @@ def build_artifacts(
                 continue
             offsets.append(offset)
             for key in extract_keys(data):
-                if key not in key_to_offset:  # first-wins, like the old in-RAM build
+                priority = lookup_priority(data)
+                if key not in key_to_offset or priority < priorities[key]:
                     key_to_offset[key] = offset
+                    priorities[key] = priority
 
     trie = marisa_trie.RecordTrie(
         TRIE_FMT, ((k, (v,)) for k, v in key_to_offset.items())

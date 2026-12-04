@@ -105,13 +105,16 @@ def build(rows: Iterator[dict], out_dir: Path, source_updated_at: str) -> dict:
     """Write the shard tree into *out_dir* (replacing it) and return the meta."""
     key_to_id: dict[str, str] = {}
     cards: dict[str, dict] = {}
+    priorities: dict[str, tuple[bool, bool]] = {}
     for card in rows:
         if card_index.default_should_skip(card):
             continue
         card_id = card["id"]
         for key in card_index.default_key_extractor(card):
-            if key and key not in key_to_id:  # first-wins, as card_index.build_artifacts
+            priority = card_index.lookup_priority(card)
+            if key and (key not in key_to_id or priority < priorities[key]):
                 key_to_id[key] = card_id
+                priorities[key] = priority
                 if card_id not in cards:
                     cards[card_id] = trim_card(card)
 
