@@ -162,13 +162,14 @@ function BattlefieldCanvasInner({ yDoc, localPlayerId }: BattlefieldCanvasProps)
   }, []);
   const snapActive = snapToGridEnabled || altHeld;
 
-  // Mirror react-flow's node selection (cards only) into hotkeyStore so the
+  // Mirror react-flow's node selection into hotkeyStore so the
   // app-level menu/hotkey layer — mounted outside <ReactFlowProvider> — can fan
   // an action out over the whole group. react-flow refires this when a selected
   // node leaves the graph (moved to a pile, deleted), so the set self-prunes.
   const onSelectionChange = useCallback((sel: { nodes: Node[] }) => {
     const ids = sel.nodes.filter((n) => n.type === 'card').map((n) => n.id);
     useHotkeyStore.getState().setSelectedCardIds(new Set(ids));
+    useHotkeyStore.getState().setSelectedTokenIds(new Set(sel.nodes.filter((n) => n.type === 'token').map((n) => n.id)));
   }, []);
 
   // Center the camera on the local player's mat, and keep following it while the

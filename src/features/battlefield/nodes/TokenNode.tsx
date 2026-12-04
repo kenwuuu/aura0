@@ -5,7 +5,9 @@ import { KeywordToken } from '@/features/keyword-tokens/types';
 import { useHotkeyStore } from '@/app/stores/hotkeyStore';
 import { useContextMenuStore } from '@/features/hotkeys/contextMenuStore';
 import { useContextMenuTap } from '@/features/hotkeys/useContextMenuTap';
-import { isOwnToken, applyTokenDelta, clickedTopHalf } from './tokenNodeLogic';
+import { isOwnToken, clickedTopHalf } from './tokenNodeLogic';
+
+import { adjustTokenCounts } from '../adjustTokenCounts';
 
 export const TOKEN_SIZE = 20;
 export const FONT_SCALE = 30 / 40 ;
@@ -32,15 +34,13 @@ export const TokenNode = memo(function TokenNode({ data, id, selected }: NodePro
 
   const modifyCount = useCallback((delta: number) => {
     if (!isOwn) return;
-    const latest = yTokens.get(id);
-    if (!latest) return;
-    yTokens.set(id, { ...latest, count: applyTokenDelta(latest.count, delta) });
-  }, [id, yTokens, isOwn]);
+    adjustTokenCounts(yTokens, id, localPlayerId, delta);
+  }, [id, yTokens, isOwn, localPlayerId]);
 
   // Click adjusts the count: top half +1, bottom half -1 (right-click is now
   // the context menu, so both signs need to live on left-click).
   const handleClick = useCallback((e: React.MouseEvent) => {
-    if (e.button !== 0 || !isOwn) return;
+    if (e.button !== 0 || !isOwn || e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
     modifyCount(clickedTopHalf(e.clientY, rect.top, rect.height) ? 1 : -1);

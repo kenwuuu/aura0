@@ -228,10 +228,9 @@ describe('GameContextMenu', () => {
     });
 
     expect(await screen.findByRole('menuitem', { name: /^Delete token\b/ })).toBeInTheDocument();
-    // +1/-1 are `touchMenuOnly`: desktop adjusts the count by clicking the
-    // token's top/bottom half, so the menu drops them.
-    expect(screen.queryByRole('menuitem', { name: /^\+1\b/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: /^-1\b/ })).not.toBeInTheDocument();
+    // Menu adjustments also work for a selected group on desktop.
+    expect(screen.getByRole('menuitem', { name: /^\+1\b/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /^-1\b/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /^Tap\b/ })).not.toBeInTheDocument();
   });
 
