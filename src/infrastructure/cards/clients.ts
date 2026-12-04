@@ -36,6 +36,12 @@ const SCRYFALL_CONFIG: CardApiClientConfig = {
   },
 };
 
-export const createAuraClient = (): CardApiClient => new CardApiClient(AURA_CONFIG);
+export const createAuraClient = (): CardApiClient => {
+  const printingFallback = createScryfallClient();
+  return new CardApiClient({
+    ...AURA_CONFIG,
+    printingFallback: (set, number) => printingFallback.fetchBySet(set, number, 1),
+  });
+};
 
 export const createScryfallClient = (): CardApiClient => new CardApiClient(SCRYFALL_CONFIG);

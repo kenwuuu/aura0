@@ -154,6 +154,8 @@ export type CardApiClientConfig = {
     throttleBackoffMs?: number;
   };
   endpoints: CardApiEndpoints;
+  /** Try another source for the exact printing before degrading to name lookup. */
+  printingFallback?: (setCode: string, collectorNumber: string) => Promise<ScryfallCard>;
 };
 
 /**
@@ -335,7 +337,10 @@ export class CardApiClient {
           entry.collectorNumber,
           retries,
           entry.name,
-        );
+        ).catch((error) => {
+          if (!this.config.printingFallback) throw error;
+          return this.config.printingFallback(entry.setCode!, entry.collectorNumber!);
+        });
         if (namesAgree(entry.name, card.name)) {
           return { card, reason: 'unknown' };
         }
