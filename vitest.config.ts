@@ -17,6 +17,15 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    // Memory budget for a local run: at most 3 forked workers, each capped at a
+    // 2 GB heap, so the worst case is ~6 GB and a runaway test fails fast
+    // instead of eating the machine. CI keeps vitest's default worker count.
+    pool: 'forks',
+    maxWorkers: process.env.CI ? undefined : 3,
+    execArgv: ['--max-old-space-size=2048'],
+    // Waits for any other test run on this machine to finish first
+    // (scripts/test-lock.mjs), so parallel agents can't stack runs.
+    globalSetup: ['./src/test/globalSetup.ts'],
     environment: 'happy-dom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.{test,spec}.{ts,tsx}'],

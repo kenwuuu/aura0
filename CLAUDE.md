@@ -4,12 +4,14 @@
 
 Aura is a **Magic: The Gathering tabletop app**. Players share 
 a collaborative whiteboard via WebRTC/WebSockets — there is no backend for 
-game state. Game state is stored locally in **Yjs CRDTs**. The 
-only backend is a card-import API (Aura backend → Scryfall fallback) and the 
-WebSocket server that both live on the same DigitalOcean server. That
-backend lives in this repo at `mtg_card_search/` — a Python/FastAPI service
-with its own venv, tests, and deployment
-docs. 
+game state. Game state is stored locally in **Yjs CRDTs**. The
+only backends are the card lookup API (Aura → Scryfall fallback) and the
+WebSocket relay on a DigitalOcean droplet. Since 2026-12-01 the card API is the
+`aura0-cards` Cloudflare Worker (`workers/card-search/`): static-asset shards
+rebuilt daily from Scryfall by `.github/workflows/card-data-refresh.yml`, routed
+onto the droplet's hostname at `/v1/*`. `mtg_card_search/` (Python/FastAPI) is
+the retired droplet implementation; its `card_index.py` still defines the key
+rules the Worker's builder imports, so edit it there.
 
 ## Commands
 
@@ -77,6 +79,8 @@ Cloudflare/GitHub setup are in [`docs/STAGING.md`](docs/STAGING.md).
 Unit tests: vitest + happy-dom + React Testing Library. Files live next to source (`*.test.ts` / `*.test.tsx`). Test helpers for Yjs: create a real `Y.Doc` rather than mocking it. Conventions (query ladder, mocking policy, harness, reference examples) are in `tests/testing-react.md` — follow `CardPreview.test.tsx`, not `DeckImportModal.test.tsx`.
 
 E2e tests: Playwright under `tests/e2e/`. Write specs through `tests/e2e/harness/` (page objects, interactions, semantic waits, domain assertions, scenarios) — never raw selectors, `dragTo()`, `waitForTimeout`, or mouse teleports (`locator.click()`/`page.mouse.click()` jump straight to the target; hover-sensitive interactions need real incremental `page.mouse.move(x, y, { steps: N })` travel — see `mouseDrag`). Full contract in `docs/testing/e2e.md`; `tests/testing.md` has PileViewer/dnd-kit mechanics notes.
+
+**Memory limits.** Local runs are sized to fit a 16 GB machine: vitest uses at most 3 workers with a 2 GB heap each, Playwright 2 workers. Every `vitest run` and `playwright test` also takes a machine-wide lock (`scripts/test-lock.mjs`), so a second run — from another agent, worktree or terminal — prints `[test-lock] … Waiting` and starts when the first finishes. That's expected; don't work around it with `AURA_TEST_LOCK=off` unless the user asks. CI skips the lock.
 
 ## Additional Reference
 
