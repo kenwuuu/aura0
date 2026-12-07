@@ -10,7 +10,6 @@ import { Player } from '@/features/player';
 import { RoomManager } from '@/features/room';
 import { DeckStorageService } from '@/infrastructure/persistence';
 import { DeckPersistenceService } from '@/infrastructure/persistence';
-import { DEFAULT_DECK } from './defaultDeck';
 import { Card, SavedDeck } from '@/features/player/types';
 import { FOIL_STYLE_NEBULA, getIsEntitled } from '@/features/cosmetics';
 import { YSTATE_DECK_CARD_COUNT } from '@/constants';
@@ -30,6 +29,8 @@ export async function seedDefaultDeckIfFirstLoad(storage: DeckStorageService): P
     // isDevEnv forces seeding so Playwright tests always have a deck available.
     const deckCount = await storage.getDeckCount();
     if (deckCount === 0) {
+      // Dynamic: the deck is ~110 KB of JSON that only a first visit needs.
+      const { DEFAULT_DECK } = await import('./defaultDeck');
       await storage.saveDeck(DEFAULT_DECK);
       console.log('Default deck added on first load');
     }

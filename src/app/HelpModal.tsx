@@ -11,9 +11,8 @@
  * that answers their question rather than at the top of the guide. That is what
  * the authored section ids in `content/help/sections.ts` exist for.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { SuspendingMarkdown } from '@/shared/ui/markdown/Markdown';
 import {
   Dialog,
   DialogContent,
@@ -166,9 +165,9 @@ function GuideTab({ target }: { target: HelpSectionId | null }) {
               className={`${styles.section} ${section.id === flashId ? styles.sectionFlash : ''}`}
             >
               <h2 className={styles.sectionTitle}>{section.title}</h2>
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+              <SuspendingMarkdown components={markdownComponents}>
                 {section.body}
-              </ReactMarkdown>
+              </SuspendingMarkdown>
             </section>
           ))}
         </div>
@@ -250,7 +249,12 @@ export const HelpModal: React.FC = () => {
           </TabsList>
 
           <TabsContent value="guide" className="flex min-h-0 flex-1 flex-col">
-            <GuideTab target={guideTarget} />
+            {/* Above GuideTab, not inside it: its deep-link scroll must not run
+                until every section's prose is laid out, or the sections above
+                the target grow afterward and push it off screen. */}
+            <Suspense fallback={null}>
+              <GuideTab target={guideTarget} />
+            </Suspense>
           </TabsContent>
 
           <TabsContent value="shortcuts" className="min-h-0 flex-1 overflow-y-auto">

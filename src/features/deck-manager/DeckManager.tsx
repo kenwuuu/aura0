@@ -1,8 +1,16 @@
-import React, { useState } from 'react';
-import { DeckImportModal } from './DeckImportModal';
+import React, { lazy, Suspense, useState } from 'react';
 import { DeckSelectionModal } from './DeckSelectionModal';
 import { SavedDeck } from '@/features/player/types';
 import { useOverlayStore } from '@/app/stores/overlayStore';
+
+/**
+ * Loaded on first open. The import dialog and its parser, URL importers and
+ * error copy aren't needed until a player imports a deck, so they stay out of
+ * the boot bundle.
+ */
+const DeckImportModal = lazy(() =>
+  import('./DeckImportModal').then((m) => ({ default: m.DeckImportModal })),
+);
 
 interface DeckManagerProps {
   onDeckSelected: (deck: SavedDeck) => void;
@@ -15,7 +23,13 @@ export function DeckManager({ onDeckSelected }: DeckManagerProps) {
   const showSelectionModal = useOverlayStore((s) => s.deckSelectionOpen);
   const setSelectionModalOpen = (open: boolean) =>
     useOverlayStore.getState().set('deckSelection', open);
-  const [showImportModal, setShowImportModal] = useState(false);
+  const [showImportModal, setShowImportModalState] = useState(false);
+  // Mount on first open, then stay mounted so later closes still animate out.
+  const [importModalMounted, setImportModalMounted] = useState(false);
+  const setShowImportModal = (open: boolean) => {
+    if (open) setImportModalMounted(true);
+    setShowImportModalState(open);
+  };
   /**
    * The deck the import dialog is open on, when it was opened to edit one.
    * `undefined` is a new import — the dialog reads it as the difference between
@@ -83,23 +97,27 @@ export function DeckManager({ onDeckSelected }: DeckManagerProps) {
         onEditDeck={handleEditDeck}
       />
 
-      <DeckImportModal
-        isOpen={showImportModal}
-        onClose={() => {
-          setShowImportModal(false);
-          setEditingDeck(undefined);
-        }}
-        onDeckImported={handleDeckImported}
-        editing={editingDeck}
-        onDeckUpdated={handleDeckUpdated}
-        // Both ways into this dialog come from the deck list, so backing out of
-        // it should land there rather than dropping the player into the game.
-        onBack={() => {
-          setShowImportModal(false);
-          setEditingDeck(undefined);
-          setSelectionModalOpen(true);
-        }}
-      />
+      {importModalMounted && (
+        <Suspense fallback={null}>
+          <DeckImportModal
+            isOpen={showImportModal}
+            onClose={() => {
+              setShowImportModal(false);
+              setEditingDeck(undefined);
+            }}
+            onDeckImported={handleDeckImported}
+            editing={editingDeck}
+            onDeckUpdated={handleDeckUpdated}
+            // Both ways into this dialog come from the deck list, so backing out of
+            // it should land there rather than dropping the player into the game.
+            onBack={() => {
+              setShowImportModal(false);
+              setEditingDeck(undefined);
+              setSelectionModalOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

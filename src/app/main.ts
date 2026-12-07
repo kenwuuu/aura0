@@ -85,10 +85,7 @@ Sentry.init({
   sendDefaultPii: true,
   integrations: [
     Sentry.browserTracingIntegration(),
-    Sentry.replayIntegration({
-      maskAllText: false,
-      blockAllMedia: false,
-    }),
+    // Session Replay is added after first render instead; see addReplayIntegration below.
   ],
   // Tracing
   tracesSampleRate: isProd ? 0.2 : 1.0,
@@ -144,3 +141,26 @@ boot().catch((error) => {
   console.error('Failed to initialize app:', error);
   Sentry.captureException(error);
 });
+
+/**
+ * Add Sentry Session Replay once the browser is idle after boot.
+ *
+ * The replay recorder is the largest Sentry module and records only a sampled
+ * share of sessions (`replaysSessionSampleRate` above). Bundling it eagerly made
+ * every player download it before the board could render. Adding it later means
+ * an on-error replay starts buffering a moment after load instead of at the very
+ * first line, which is an acceptable gap.
+ */
+function addReplayIntegration(): void {
+  import('@sentry-internal/replay')
+    .then(({ replayIntegration }) => {
+      Sentry.addIntegration(replayIntegration({ maskAllText: false, blockAllMedia: false }));
+    })
+    .catch((error) => console.warn('Sentry replay failed to load:', error));
+}
+
+if ('requestIdleCallback' in window) {
+  window.requestIdleCallback(addReplayIntegration, { timeout: 5000 });
+} else {
+  setTimeout(addReplayIntegration, 2000);
+}

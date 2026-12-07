@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { Markdown } from '@/shared/ui/markdown/Markdown';
 import announcementContent from './content/announcement.md?raw';
 import {
   Dialog,
@@ -70,8 +69,7 @@ export const AnnouncementModal: React.FC<AnnouncementModalProps> = ({ onClose })
           </DialogTitle>
         </DialogHeader>
         <ScrollArea className={`p-6 pt-0 flex-1 overflow-y-auto`}>
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
+          <Markdown
             components={{
               h1: ({ children }) => <h1 className="text-[28px] font-bold mb-4 mt-6 text-blue-400 border-b border-gray-700 pb-2">{children}</h1>,
               h2: ({ children }) => <h2 className="text-[22px] font-bold mb-3 text-gray-50">{children}</h2>,
@@ -87,7 +85,7 @@ export const AnnouncementModal: React.FC<AnnouncementModalProps> = ({ onClose })
             }}
           >
             {personalizedContent}
-          </ReactMarkdown>
+          </Markdown>
         </ScrollArea>
       </DialogContent>
     </Dialog>
