@@ -7,6 +7,16 @@ import { HELP_SECTIONS } from '@/app/content/help/sections';
 
 const rail = () => screen.getByRole('navigation', { name: /help sections/i });
 
+/**
+ * Render and wait for the Guide. It commits as one unit after the lazy markdown
+ * parser loads (see `SuspendingMarkdown`), so once the rail is there the prose
+ * is there too.
+ */
+async function renderGuide() {
+  render(<HelpModal />);
+  await screen.findByRole('navigation', { name: /help sections/i });
+}
+
 describe('HelpModal', () => {
   beforeEach(() => {
     useOverlayStore.setState({
@@ -17,24 +27,24 @@ describe('HelpModal', () => {
     });
   });
 
-  it('shows the Guide tab by default, with every section in the rail', () => {
-    render(<HelpModal />);
+  it('shows the Guide tab by default, with every section in the rail', async () => {
+    await renderGuide();
 
     for (const section of HELP_SECTIONS) {
       expect(within(rail()).getByRole('button', { name: section.title })).toBeInTheDocument();
     }
   });
 
-  it('renders section prose in the pane', () => {
-    render(<HelpModal />);
+  it('renders section prose in the pane', async () => {
+    await renderGuide();
 
     // Every section is in the DOM at once — the rail scrolls, it doesn't filter.
     expect(screen.getByRole('heading', { name: 'Inviting friends' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Troubleshooting' })).toBeInTheDocument();
   });
 
-  it('renders a `key:` span as the action’s live binding', () => {
-    render(<HelpModal />);
+  it('renders a `key:` span as the action’s live binding', async () => {
+    await renderGuide();
 
     // "Tapping and untapping" says `key:tap`; HOTKEYS binds tap to Space. If
     // the binding ever changes, this text follows it rather than going stale.
@@ -45,7 +55,7 @@ describe('HelpModal', () => {
 
   it('marks the section you pick in the rail as current', async () => {
     const user = userEvent.setup();
-    render(<HelpModal />);
+    await renderGuide();
 
     const deckActions = within(rail()).getByRole('button', { name: 'Deck actions' });
     expect(deckActions).not.toHaveAttribute('aria-current');
@@ -67,9 +77,9 @@ describe('HelpModal', () => {
     );
   });
 
-  it('opens at the requested guide section', () => {
+  it('opens at the requested guide section', async () => {
     useOverlayStore.getState().openHelp({ tab: 'guide', section: 'deck-actions' });
-    render(<HelpModal />);
+    await renderGuide();
 
     expect(within(rail()).getByRole('button', { name: 'Deck actions' })).toHaveAttribute(
       'aria-current',

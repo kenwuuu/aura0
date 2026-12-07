@@ -147,6 +147,28 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
+    rolldownOptions: {
+      output: {
+        // Long-lived vendor chunks. Libraries change far less often than app
+        // code, so splitting them out lets a returning player keep them cached
+        // across deploys instead of re-downloading ~1.5 MB every time.
+        //
+        // Each test must match only modules that load at boot. A group pulls in
+        // every module it matches, including ones that are only dynamically
+        // imported, so a broad pattern would drag lazy chunks (Sentry replay,
+        // the markdown renderer) back into the initial download. That is why
+        // the Sentry group leaves out `@sentry-internal/replay`.
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+            { name: 'vendor-yjs', test: /node_modules[\\/](yjs|lib0|y-[^\\/]+|@y[\\/][^\\/]+)[\\/]/, priority: 20 },
+            { name: 'vendor-flow', test: /node_modules[\\/](@xyflow[\\/][^\\/]+|d3-[^\\/]+|zustand)[\\/]/, priority: 20 },
+            { name: 'vendor-sentry', test: /node_modules[\\/](@sentry[\\/][^\\/]+|@sentry-internal[\\/](?!replay[\\/])[^\\/]+)[\\/]/, priority: 20 },
+            { name: 'vendor-posthog', test: /node_modules[\\/]posthog-js[\\/]/, priority: 20 },
+          ],
+        },
+      },
+    },
   },
   resolve: {
     alias: {
