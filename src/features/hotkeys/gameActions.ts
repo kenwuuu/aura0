@@ -324,10 +324,14 @@ function executePeek(cardId: string): void {
   const card = yCards.get(cardId);
   if (!card || card.ownerId !== playerId || !isHiddenFacedown(card)) return;
 
-  // Anchor the preview at the point the menu was opened from (tap/cursor
-  // position) so its left/right placement is sensible on touch and mouse alike.
-  const { x, y } = useContextMenuStore.getState();
-  useCardPreviewStore.getState().updatePosition(x, y);
+  // Via the hotkey the card is hovered, so its preview is already up at the
+  // cursor: keep that spot. Otherwise (a touch menu, or no preview yet) anchor
+  // it where the menu opened so the left/right placement is sensible.
+  const preview = useCardPreviewStore.getState();
+  if (!(preview.isVisible && preview.card?.id === cardId)) {
+    const { x, y } = useContextMenuStore.getState();
+    preview.updatePosition(x, y);
+  }
 
   // Preview an *unflipped* copy so the front face renders (see
   // CardPreview.selectPreviewImage). Only this local copy is unflipped — the

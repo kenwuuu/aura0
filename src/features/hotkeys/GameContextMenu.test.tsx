@@ -80,7 +80,7 @@ describe('GameContextMenu', () => {
     expect(await screen.findByRole('menuitem', { name: /^Peek\b/ })).toBeInTheDocument();
   });
 
-  it('hides the Peek row on desktop right-click — desktop auto-peeks on hover instead', async () => {
+  it('shows the Peek row on desktop right-click too: hover no longer peeks, so the menu must', async () => {
     const { yDoc } = renderWithGame(<GameContextMenu />);
     const yCards = yDoc.getMap<WhiteboardCard>(YDOC_CARDS_ON_BOARD);
     yCards.set('card-1', makeCard({ isFlipped: true, ownerId: 'test-player' }));
@@ -90,12 +90,11 @@ describe('GameContextMenu', () => {
         target: { kind: 'battlefieldCard', id: 'card-1' },
         x: 10,
         y: 10,
-        // no viaTouch → desktop right-click; Peek is touchMenuOnly.
+        // no viaTouch → desktop right-click.
       });
     });
 
-    await screen.findByRole('menuitem', { name: /^Tap\b/ });
-    expect(screen.queryByRole('menuitem', { name: /^Peek\b/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: /^Peek\b/ })).toBeInTheDocument();
   });
 
   it('hides the Peek row on a face-up card (nothing hidden to reveal)', async () => {

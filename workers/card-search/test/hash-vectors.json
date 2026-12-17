@@ -1,0 +1,78 @@
+[
+ {
+  "s": "solring",
+  "fnv": 2359424503,
+  "key_shard": 1527,
+  "row_shard": 5623
+ },
+ {
+  "s": "commanderspock",
+  "fnv": 3630641209,
+  "key_shard": 57,
+  "row_shard": 4153
+ },
+ {
+  "s": "sp//dr,pilotedbypeni",
+  "fnv": 3161428050,
+  "key_shard": 82,
+  "row_shard": 4178
+ },
+ {
+  "s": "ltc284",
+  "fnv": 3131702732,
+  "key_shard": 1484,
+  "row_shard": 7628
+ },
+ {
+  "s": "jötunngrunt",
+  "fnv": 3746772163,
+  "key_shard": 1219,
+  "row_shard": 5315
+ },
+ {
+  "s": "lim-dûl'svault",
+  "fnv": 3455497580,
+  "key_shard": 1388,
+  "row_shard": 5484
+ },
+ {
+  "s": "ætherize",
+  "fnv": 758153071,
+  "key_shard": 1903,
+  "row_shard": 8047
+ },
+ {
+  "s": "",
+  "fnv": 2166136261,
+  "key_shard": 1477,
+  "row_shard": 7621
+ },
+ {
+  "s": "a",
+  "fnv": 3826002220,
+  "key_shard": 300,
+  "row_shard": 2348
+ },
+ {
+  "s": "brazenborrower//pettytheft",
+  "fnv": 1128206834,
+  "key_shard": 498,
+  "row_shard": 4594
+ },
+ {
+  "normalize": "  Sol Ring ",
+  "expected": "solring"
+ },
+ {
+  "normalize": "SP//dr, Piloted by Peni",
+  "expected": "sp//dr,pilotedbypeni"
+ },
+ {
+  "normalize": "Jötunn Grunt",
+  "expected": "jötunngrunt"
+ },
+ {
+  "normalize": "\tÆtherize\n",
+  "expected": "ætherize"
+ }
+]

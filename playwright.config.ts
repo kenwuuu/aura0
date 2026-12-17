@@ -1,4 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
+import { acquireTestLockSync } from './scripts/test-lock.mjs';
+
+/*
+ * Wait for any other test run on this machine to finish (scripts/test-lock.mjs).
+ * It has to happen here, while the config loads: Playwright clears its output
+ * directory and starts the dev server and relay (fixed ports) before
+ * `globalSetup` runs, so a lock taken there would be too late. Only the main
+ * `playwright test` process locks: worker processes load this config too (they
+ * have TEST_WORKER_INDEX set), and so do `--list` and IDE test discovery.
+ */
+if (process.argv.includes('test') && !process.argv.includes('--list') && !process.env.TEST_WORKER_INDEX) {
+  acquireTestLockSync('playwright');
+}
 
 /**
  * Read environment variables from file.
@@ -33,8 +46,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   /* 2 retries when running on CI, 1 retry on local */
   retries: process.env.CI ? 2 : 1,
-  /* Opt out of parallel tests on CI. Use 50% of logical cores on local. */
-  workers: process.env.CI ? 1 : '50%',
+  /* One worker on CI; two locally — each worker is a whole browser. */
+  workers: process.env.CI ? 1 : 2,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never' }]]

@@ -33,6 +33,7 @@ import { AddCardManager } from '@/features/deck-manager/AddCardManager';
 import { OnboardingTour } from '@/features/onboarding';
 import { AnnouncementModal } from '@/app/AnnouncementModal';
 import { FoilStorePromo } from '@/features/cosmetics';
+import { SupportPrompt } from '@/features/support';
 import { SettingsModal } from '@/features/settings/SettingsModal';
 import { ActionLogPanel } from '@/features/action-log/ActionLogPanel';
 import { logAction } from '@/features/action-log/actionLog';
@@ -223,6 +224,9 @@ export function App({ yDoc, yjsNetworkProvider, player, roomManager, playerId, c
           the tour: that needs <3 prior visits and this needs >10, so the two
           can never both fire. */}
       <FoilStorePromo />
+      {/* A once-per-session Ko-fi ask, as a corner toast after 20 minutes of play.
+          Never on load, so it can't collide with the tour or the foil promo. */}
+      <SupportPrompt />
       {AnnouncementsService.shouldShowAnnouncement() && (
         <AnnouncementModal onClose={() => AnnouncementsService.markAnnouncementAsSeen()} />
       )}

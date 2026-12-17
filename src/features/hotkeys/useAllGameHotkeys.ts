@@ -163,6 +163,11 @@ export function useAllGameHotkeys() {
   useHotkeys(getKeyBindingsForAction('flip'), () => dispatchOrSelection('flip'),
     { ...board, enabled: isBattlefield || isHand || hasSelection });
 
+  // Peek — hovered battlefield card only. A local preview of one card, so it has
+  // no selection fan-out; executePeek ignores anything but your own hidden card.
+  useHotkeys(getKeyBindingsForAction('peek'), () => dispatch('peek'),
+    { ...board, enabled: isBattlefield });
+
   // Backspace — delete battlefield card or delete token
   useHotkeys(getKeyBindingsForAction('delete'), () => {
     if (isBattlefield) dispatch('delete');

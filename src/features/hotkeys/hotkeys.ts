@@ -390,18 +390,17 @@ export const HOTKEYS: Hotkey[] = [
   },
   {
     // Reveals a facedown card's hidden face in *your local preview only* —
-    // nothing is written to Yjs, so opponents see nothing. `touchMenuOnly`
-    // because on desktop a plain hover already auto-peeks your own hidden cards
-    // (see CardNode.showPreview); the menu row exists only for touch, which has
-    // no hover. No key binding (like `viewPile`). GameContextMenu only shows the
-    // row on your own hidden-facedown cards; `executePeek` gates it the same way.
-    key: '',
-    keys: [],
+    // nothing is written to Yjs, so opponents see nothing. Always deliberate:
+    // hover previews a face-down card's back, so seeing the front takes this
+    // key (hover + E, "eye") or the menu row, on desktop and touch alike.
+    // GameContextMenu only shows the row on your own hidden-facedown cards;
+    // `executePeek` gates it the same way.
+    key: 'E',
+    keys: ['e'],
     context: ['battlefield'],
     shortDescription: 'Peek',
     longDescription: 'Peek at your facedown card (only you can see it)',
     action: 'peek',
-    touchMenuOnly: true,
   },
   {
     key: 'U',

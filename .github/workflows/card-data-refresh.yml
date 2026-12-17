@@ -1,0 +1,88 @@
+name: Card data refresh (aura0-cards Worker)
+
+# Builds the card lookup API's data from Scryfall's daily bulk file and deploys
+# the aura0-cards Worker (workers/card-search/). This replaces the droplet's
+# weekly data_updater cron, which failed silently from July to December 2026
+# and froze the card index; a failure here is a red run that GitHub emails.
+#
+# Secrets: CLOUDFLARE_API_TOKEN (Workers Scripts: Edit, Workers Routes: Edit on
+# the aura0.app zone). Without it the deploy job fails loudly, by design.
+on:
+  schedule:
+    # Scryfall regenerates bulk files around 09:00–10:00 UTC.
+    - cron: '17 11 * * *'
+  workflow_dispatch:
+  push:
+    branches: [staging]
+    paths:
+      - 'workers/card-search/**'
+      - 'mtg_card_search/card_index.py'
+      - '.github/workflows/card-data-refresh.yml'
+  pull_request:
+    paths:
+      - 'workers/card-search/**'
+      - 'mtg_card_search/card_index.py'
+      - '.github/workflows/card-data-refresh.yml'
+
+concurrency:
+  group: card-data-refresh
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: 1b0b9ec8422016abb9bfdf7dc8a0b973
+  WORKER_URL: https://aura0-cards.kenqiwu-1b0.workers.dev
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install marisa-trie==1.4.1 pytest==9.1.1
+      - name: Builder parity with the droplet's index (card_index.py)
+        run: python -m pytest -q workers/card-search/build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Worker tests (hash vectors shared with the builder)
+        run: npx vitest run --config workers/card-search/vitest.config.ts
+      - run: npx tsc --noEmit -p workers/card-search/tsconfig.json
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install marisa-trie==1.4.1
+      - name: Download Scryfall bulk data and build shards
+        # --compare-health refuses a build that is >10% smaller than what is live.
+        run: >
+          python workers/card-search/build/build_shards.py --download
+          --out workers/card-search/data
+          --compare-health "$WORKER_URL/v1/health"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler deploy --config workers/card-search/wrangler.jsonc
+      - name: Smoke test the deployed Worker
+        run: |
+          set -euo pipefail
+          sleep 10
+          health=$(curl -sf "$WORKER_URL/v1/health")
+          echo "$health"
+          echo "$health" | python -c "import json,sys; d=json.load(sys.stdin)['datasets']['default_cards']; assert not d['stale'], d"
+          curl -sf "$WORKER_URL/v1/cards/Sol%20Ring" | python -c "import json,sys; assert json.load(sys.stdin)['name'] == 'Sol Ring'"
+          curl -sf "$WORKER_URL/v1/cards/ltc284" > /dev/null

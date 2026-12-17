@@ -17,8 +17,14 @@ import React from 'react';
 import { useElementRect, useViewportWidth } from './useElementRect';
 import { useShowTouchCopy } from './useShowTouchCopy';
 import { useTourStore } from './tourStore';
+import { useAnyDialogOpen } from '@/shared/hooks';
 
-/** Above the deck-import dialogs (10004), which are the highest thing in the app. */
+/**
+ * Above the deck-import dialogs (10004), which are the highest thing in the app —
+ * so the bubble is never buried under board chrome. It hides while any dialog is
+ * open instead (see `dialogOpen` below), or it would sit on top of that dialog's
+ * own buttons.
+ */
 const TOUR_Z_INDEX = 10500;
 
 /** Gap between the bubble's tail and whatever it points at. */
@@ -84,7 +90,12 @@ export function TourOverlay() {
     active && !!step?.anchor && (step.placement === 'belowAnchor' || !!step.halo),
   );
 
-  if (!step) return null;
+  // A dialog (deck picker, New Game, Settings…) is an interruption of the step,
+  // not part of it: step aside until it closes rather than covering its buttons.
+  // The step itself stays put, so the bubble comes back exactly where it was.
+  const dialogOpen = useAnyDialogOpen(active);
+
+  if (!step || dialogOpen) return null;
 
   const width = Math.min(MAX_WIDTH, viewportWidth - SIDE_MARGIN * 2);
   const centeredLeft = (viewportWidth - width) / 2;

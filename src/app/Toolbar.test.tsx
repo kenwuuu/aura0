@@ -58,7 +58,7 @@ describe('<Toolbar>', () => {
     // Overflow menu drives the same destination for phone widths.
     await user.click(screen.getByRole('button', { name: /more toolbar options/i }));
     await user.click(screen.getByRole('menuitem', { name: 'Support me on Ko-fi' }));
-    expect(openSpy).toHaveBeenCalledWith('https://ko-fi.com/aura0', '_blank');
+    expect(openSpy).toHaveBeenCalledWith('https://ko-fi.com/aura0', '_blank', 'noopener,noreferrer');
   });
 
   it('opens the command palette from the ⌘K launcher', async () => {

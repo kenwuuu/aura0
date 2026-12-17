@@ -16,7 +16,7 @@ function mountMockToolbar(bottom: number): HTMLElement {
 }
 
 // A minimal host: a positioned container + a drag handle wired to the hook.
-function Harness({ persistKey, def }: { persistKey: string; def: { x: number; y: number } }) {
+function Harness({ persistKey, def }: { persistKey: string; def: { x: number; y: number } | (() => { x: number; y: number }) }) {
   const { containerRef, position, handleProps } = useDraggablePanel(persistKey, def);
   return (
     <div ref={containerRef} data-testid="panel" style={{ position: 'fixed', left: position.x, top: position.y }}>
@@ -93,5 +93,28 @@ describe('useDraggablePanel', () => {
     mountMockToolbar(80);
     render(<Harness persistKey="p6" def={{ x: 10, y: 20 }} />);
     expect(screen.getByTestId('panel').style.top).toBe('80px');
+  });
+
+  it('an undragged panel follows a window-dependent default across a resize', () => {
+    let width = 1920;
+    render(<Harness persistKey="p7" def={() => ({ x: width / 4, y: 60 })} />);
+    expect(screen.getByTestId('panel').style.left).toBe('480px');
+
+    width = 1280;
+    fireEvent(window, new Event('resize'));
+    expect(screen.getByTestId('panel').style.left).toBe('320px');
+  });
+
+  it('a dragged panel keeps its spot across a resize', () => {
+    let width = 1920;
+    render(<Harness persistKey="p8" def={() => ({ x: width / 4, y: 60 })} />);
+    const handle = screen.getByTestId('handle');
+    fireEvent.pointerDown(handle, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 110, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientX: 110, clientY: 100, pointerId: 1 });
+
+    width = 1280;
+    fireEvent(window, new Event('resize'));
+    expect(screen.getByTestId('panel').style.left).toBe('490px');
   });
 });

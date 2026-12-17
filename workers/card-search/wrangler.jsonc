@@ -1,0 +1,36 @@
+/**
+ * aura0-cards: the card lookup API (/v1/*), served from static assets.
+ * See src/index.ts for the design and build/build_shards.py for the data.
+ *
+ * Deployed by .github/workflows/card-data-refresh.yml: weekly, on demand, and
+ * on a push to `staging` that touches this directory. The card API has only
+ * ever had one environment; staging and production apps both call it.
+ *
+ * Deploy by hand:
+ *   python workers/card-search/build/build_shards.py --download --out workers/card-search/data
+ *   npx wrangler deploy --config workers/card-search/wrangler.jsonc
+ * `data/` is build output (gitignored). Never deploy without building it first:
+ * an empty directory would replace every card with a 500.
+ */
+{
+	"$schema": "../../node_modules/wrangler/config-schema.json",
+	"name": "aura0-cards",
+	"main": "./src/index.ts",
+	"compatibility_date": "2026-11-15",
+	"assets": {
+		"directory": "./data",
+		"binding": "ASSETS",
+		// Every request goes through the Worker; the shard files are internal,
+		// read only via env.ASSETS, never served at their own paths.
+		"run_worker_first": true
+	},
+	// The cutover (2026-12-01): the app's hardcoded card API host. Only /v1/* is
+	// taken; the y-websocket relay on the same host (/mtg-<room>) still reaches
+	// the droplet. ROLLBACK = delete this route (dashboard: Workers Routes on
+	// aura0.app, or remove it here and redeploy): /v1/* then falls through to the
+	// droplet's FastAPI service, which is left running for exactly that.
+	"routes": [{ "pattern": "digitalocean-ws-ipv4.aura0.app/v1/*", "zone_name": "aura0.app" }],
+	// For testing a build at aura0-cards.<subdomain>.workers.dev before it takes traffic.
+	"workers_dev": true,
+	"observability": { "enabled": true }
+}
