@@ -14,6 +14,9 @@ import * as Y from 'yjs';
 // Controllable fakes shared between the module mocks and the tests.
 const h = vi.hoisted(() => {
   const captureMessage = vi.fn();
+  const captureException = vi.fn();
+  const addBreadcrumb = vi.fn();
+  const loggerInfo = vi.fn();
   const posthogCapture = vi.fn();
   const wsInstances: FakeWs[] = [];
 
@@ -60,13 +63,17 @@ const h = vi.hoisted(() => {
     beginAttempt(): void {
       this.emit('status', { status: 'connecting' });
     }
+    /** Simulate y-websocket's 'connection-close' (null = it closed the socket itself). */
+    closeWith(event: { code: number; reason: string; wasClean: boolean } | null): void {
+      this.emit('connection-close', event);
+    }
     /** Simulate the relay's own 'sync' event (y-websocket emits a raw boolean). */
     syncDoc(state: boolean): void {
       this.emit('sync', state);
     }
   }
 
-  return { captureMessage, posthogCapture, wsInstances, FakeWs };
+  return { captureMessage, captureException, addBreadcrumb, loggerInfo, posthogCapture, wsInstances, FakeWs };
 });
 
 vi.mock('y-websocket', () => ({ WebsocketProvider: h.FakeWs }));
@@ -76,12 +83,26 @@ vi.mock('y-indexeddb', () => ({
     destroy(): void {}
   },
 }));
-vi.mock('@sentry/browser', () => ({ captureMessage: h.captureMessage }));
+vi.mock('@sentry/browser', () => ({
+  captureMessage: h.captureMessage,
+  captureException: h.captureException,
+  addBreadcrumb: h.addBreadcrumb,
+  logger: { info: h.loggerInfo },
+}));
 vi.mock('posthog-js', () => ({ default: { capture: h.posthogCapture } }));
 
 import { WebsocketProvider } from './WebsocketProvider';
 
 const GRACE_MS = 3000;
+
+/** Flip the page's visibility, then announce it, the way the browser does. */
+function setVisibility(state: 'visible' | 'hidden'): void {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => state,
+  });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
 
 function latestSocket(): InstanceType<typeof h.FakeWs> {
   const ws = h.wsInstances[h.wsInstances.length - 1];
@@ -94,10 +115,13 @@ describe('WebsocketProvider connection monitor', () => {
     vi.useFakeTimers();
     h.wsInstances.length = 0;
     h.captureMessage.mockClear();
+    h.captureException.mockClear();
+    h.loggerInfo.mockClear();
     h.posthogCapture.mockClear();
   });
 
   afterEach(() => {
+    setVisibility('visible');
     vi.useRealTimers();
   });
 
@@ -106,15 +130,19 @@ describe('WebsocketProvider connection monitor', () => {
 
     // Still within the grace period — nothing reported yet.
     vi.advanceTimersByTime(GRACE_MS - 1);
-    expect(h.captureMessage).not.toHaveBeenCalled();
+    expect(h.captureException).not.toHaveBeenCalled();
 
     // Grace period elapses with no connection: this is the "opened the site,
     // can't reach the server" case, not a mid-session drop.
     vi.advanceTimersByTime(1);
-    expect(h.captureMessage).toHaveBeenCalledTimes(1);
-    expect(h.captureMessage).toHaveBeenCalledWith(
-      'WebSocket relay unreachable',
-      expect.objectContaining({ level: 'error' }),
+    expect(h.captureException).toHaveBeenCalledTimes(1);
+    expect(h.captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'ConnectionStuckError', message: 'WebSocket relay unreachable' }),
+      expect.objectContaining({
+        level: 'error',
+        fingerprint: ['WebSocket relay unreachable'],
+        extra: expect.objectContaining({ unreachableForMs: GRACE_MS, hiddenDuringEpisode: false }),
+      }),
     );
   });
 
@@ -125,7 +153,7 @@ describe('WebsocketProvider connection monitor', () => {
     ws.syncDoc(true); // otherwise the sync monitor's own grace period fires below
 
     vi.advanceTimersByTime(GRACE_MS * 2);
-    expect(h.captureMessage).not.toHaveBeenCalled();
+    expect(h.captureException).not.toHaveBeenCalled();
   });
 
   it('emits a single connected outcome for a fast initial connect, and no failure', () => {
@@ -148,7 +176,7 @@ describe('WebsocketProvider connection monitor', () => {
 
     // Past the grace period, still connected → nothing further reported.
     vi.advanceTimersByTime(GRACE_MS * 2);
-    expect(h.captureMessage).not.toHaveBeenCalled();
+    expect(h.captureException).not.toHaveBeenCalled();
     expect(h.posthogCapture).toHaveBeenCalledTimes(2);
   });
 
@@ -159,7 +187,7 @@ describe('WebsocketProvider connection monitor', () => {
     // Fails to connect on load → one 'failed' outcome (Sentry + PostHog) tagged
     // as the initial episode.
     vi.advanceTimersByTime(GRACE_MS);
-    expect(h.captureMessage).toHaveBeenCalledTimes(1);
+    expect(h.captureException).toHaveBeenCalledTimes(1);
     expect(h.posthogCapture).toHaveBeenCalledTimes(1);
     const failedProps = h.posthogCapture.mock.calls[0][1] as Record<string, unknown>;
     expect(failedProps).toMatchObject({ transport: 'websocket', outcome: 'failed', episode_type: 'initial' });
@@ -181,7 +209,7 @@ describe('WebsocketProvider connection monitor', () => {
     // A later drop that stays down is a fresh episode: new id, now a reconnect.
     ws.drop();
     vi.advanceTimersByTime(GRACE_MS);
-    expect(h.captureMessage).toHaveBeenCalledTimes(2);
+    expect(h.captureException).toHaveBeenCalledTimes(2);
     expect(h.posthogCapture).toHaveBeenCalledTimes(3);
     const reconnectFailedProps = h.posthogCapture.mock.calls[2][1] as Record<string, unknown>;
     expect(reconnectFailedProps).toMatchObject({ transport: 'websocket', outcome: 'failed', episode_type: 'reconnect' });
@@ -340,13 +368,13 @@ describe('WebsocketProvider connection monitor', () => {
     const ws = latestSocket();
 
     vi.advanceTimersByTime(GRACE_MS);
-    expect(h.captureMessage).toHaveBeenCalledTimes(1);
+    expect(h.captureException).toHaveBeenCalledTimes(1);
 
     // Continued retry churn while still stuck must not re-report.
     ws.drop();
     ws.drop();
     vi.advanceTimersByTime(GRACE_MS * 2);
-    expect(h.captureMessage).toHaveBeenCalledTimes(1);
+    expect(h.captureException).toHaveBeenCalledTimes(1);
   });
 
   it('does not report after the provider is destroyed', () => {
@@ -354,7 +382,92 @@ describe('WebsocketProvider connection monitor', () => {
     provider.destroy();
 
     vi.advanceTimersByTime(GRACE_MS * 2);
-    expect(h.captureMessage).not.toHaveBeenCalled();
+    expect(h.captureException).not.toHaveBeenCalled();
+  });
+
+  it('does not report a drop that happens while the tab is hidden and recovers before anyone looks', () => {
+    // The 60s pattern from production: a hidden tab's timers run a minute late,
+    // y-websocket drops its own socket, and the reconnect lands on the next
+    // wake-up. PostHog still records the episode; Sentry stays quiet.
+    new WebsocketProvider(new Y.Doc(), { roomName: 'room-1' });
+    const ws = latestSocket();
+    ws.connect();
+    ws.syncDoc(true);
+    h.posthogCapture.mockClear();
+
+    setVisibility('hidden');
+    ws.closeWith(null);
+    ws.drop();
+    vi.advanceTimersByTime(60_000);
+    expect(h.captureException).not.toHaveBeenCalled();
+    expect(h.posthogCapture).toHaveBeenCalledWith(
+      'connection_outcome',
+      expect.objectContaining({ outcome: 'failed', visible_for_ms: 0 }),
+    );
+
+    ws.beginAttempt();
+    ws.connect();
+    vi.advanceTimersByTime(GRACE_MS * 10);
+    expect(h.captureException).not.toHaveBeenCalled();
+    // The slow episode still leaves a recovery log line behind.
+    expect(h.loggerInfo).toHaveBeenCalledWith(
+      'WebSocket relay unreachable: recovered',
+      expect.objectContaining({ reportedToSentry: false, offlineForMs: 60_000 }),
+    );
+  });
+
+  it('reports a hidden-tab outage once it has been on screen for the grace period', () => {
+    new WebsocketProvider(new Y.Doc(), { roomName: 'room-1' });
+    const ws = latestSocket();
+    ws.connect();
+    ws.syncDoc(true);
+
+    setVisibility('hidden');
+    ws.closeWith({ code: 1006, reason: '', wasClean: false });
+    ws.drop();
+    vi.advanceTimersByTime(30_000);
+    expect(h.captureException).not.toHaveBeenCalled();
+
+    // The user comes back and the relay is still down: now it counts.
+    setVisibility('visible');
+    vi.advanceTimersByTime(GRACE_MS);
+    expect(h.captureException).toHaveBeenCalledTimes(1);
+    expect(h.captureException).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        extra: expect.objectContaining({
+          hiddenDuringEpisode: true,
+          lastClose: { code: 1006, reason: '', wasClean: false },
+        }),
+      }),
+    );
+
+    // Recovery after a report is logged so the outage has an end time.
+    ws.beginAttempt();
+    ws.connect();
+    expect(h.loggerInfo).toHaveBeenCalledWith(
+      'WebSocket relay unreachable: recovered',
+      expect.objectContaining({ reportedToSentry: true }),
+    );
+  });
+
+  it('records when y-websocket closed the socket itself', () => {
+    new WebsocketProvider(new Y.Doc(), { roomName: 'room-1' });
+    const ws = latestSocket();
+    ws.connect();
+    ws.syncDoc(true);
+
+    ws.closeWith(null);
+    ws.drop();
+    vi.advanceTimersByTime(GRACE_MS);
+    expect(h.captureException).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        extra: expect.objectContaining({
+          lastClose: expect.objectContaining({ closedByClient: true }),
+        }),
+      }),
+    );
   });
 });
 

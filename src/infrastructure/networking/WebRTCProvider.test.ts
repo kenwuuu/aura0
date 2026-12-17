@@ -15,6 +15,7 @@ import * as Y from 'yjs';
 
 const h = vi.hoisted(() => {
   const captureMessage = vi.fn();
+  const captureException = vi.fn();
   const posthogCapture = vi.fn();
   const rtcInstances: FakeWebrtc[] = [];
 
@@ -80,7 +81,7 @@ const h = vi.hoisted(() => {
     }
   }
 
-  return { captureMessage, posthogCapture, rtcInstances, FakeWebrtc };
+  return { captureMessage, captureException, posthogCapture, rtcInstances, FakeWebrtc };
 });
 
 // `Room` is the class y-webrtc applies peer updates from, so WebRTCProvider
@@ -92,7 +93,12 @@ vi.mock('y-indexeddb', () => ({
     destroy(): void {}
   },
 }));
-vi.mock('@sentry/browser', () => ({ captureMessage: h.captureMessage }));
+vi.mock('@sentry/browser', () => ({
+  captureMessage: h.captureMessage,
+  captureException: h.captureException,
+  addBreadcrumb: vi.fn(),
+  logger: { info: vi.fn() },
+}));
 vi.mock('posthog-js', () => ({ default: { capture: h.posthogCapture } }));
 
 import { WebRTCProvider } from './WebRTCProvider';
@@ -110,6 +116,7 @@ describe('WebRTCProvider signaling monitor', () => {
     vi.useFakeTimers();
     h.rtcInstances.length = 0;
     h.captureMessage.mockClear();
+    h.captureException.mockClear();
     h.posthogCapture.mockClear();
   });
 
@@ -121,13 +128,17 @@ describe('WebRTCProvider signaling monitor', () => {
     new WebRTCProvider(new Y.Doc(), { roomName: 'room-1' });
 
     vi.advanceTimersByTime(GRACE_MS - 1);
-    expect(h.captureMessage).not.toHaveBeenCalled();
+    expect(h.captureException).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(1);
-    expect(h.captureMessage).toHaveBeenCalledTimes(1);
-    expect(h.captureMessage).toHaveBeenCalledWith(
-      'WebRTC signaling unreachable',
-      expect.objectContaining({ level: 'error', tags: { transport: 'webrtc' } }),
+    expect(h.captureException).toHaveBeenCalledTimes(1);
+    expect(h.captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'WebRTC signaling unreachable' }),
+      expect.objectContaining({
+        level: 'error',
+        fingerprint: ['WebRTC signaling unreachable'],
+        tags: expect.objectContaining({ transport: 'webrtc' }),
+      }),
     );
   });
 
@@ -136,7 +147,7 @@ describe('WebRTCProvider signaling monitor', () => {
     latestProvider().signalingConns[0].open();
 
     vi.advanceTimersByTime(GRACE_MS * 2);
-    expect(h.captureMessage).not.toHaveBeenCalled();
+    expect(h.captureException).not.toHaveBeenCalled();
   });
 
   it('records one PostHog outcome per episode, tagged webrtc', () => {
@@ -163,7 +174,7 @@ describe('WebRTCProvider signaling monitor', () => {
     // the second Sentry report: one on load, one after this drop).
     conn.drop();
     vi.advanceTimersByTime(GRACE_MS);
-    expect(h.captureMessage).toHaveBeenCalledTimes(2);
+    expect(h.captureException).toHaveBeenCalledTimes(2);
     expect(h.posthogCapture).toHaveBeenCalledTimes(3);
     expect(h.posthogCapture).toHaveBeenLastCalledWith(
       'connection_outcome',
@@ -181,7 +192,7 @@ describe('WebRTCProvider signaling monitor', () => {
     latestProvider().signalingConns[1].open();
 
     vi.advanceTimersByTime(GRACE_MS * 2);
-    expect(h.captureMessage).not.toHaveBeenCalled();
+    expect(h.captureException).not.toHaveBeenCalled();
   });
 
   it('stops watching the pooled sockets after destroy', () => {
@@ -193,7 +204,7 @@ describe('WebRTCProvider signaling monitor', () => {
     // re-arm the monitor or report.
     conn.drop();
     vi.advanceTimersByTime(GRACE_MS * 2);
-    expect(h.captureMessage).not.toHaveBeenCalled();
+    expect(h.captureException).not.toHaveBeenCalled();
   });
 });
 

@@ -109,6 +109,16 @@ const appVersion =
   process.env.WORKERS_CI_COMMIT_SHA ||
   process.env.CF_PAGES_COMMIT_SHA;
 
+// Hand the resolved version to the client even when the build command forgot to
+// export VITE_APP_VERSION. Production Sentry events have carried no release since
+// at least 2026-11-17, which means the client saw no version at all, while this
+// file could still read WORKERS_CI_COMMIT_SHA. Vite loads VITE_* variables from
+// process.env after this config file is evaluated, so setting it here is enough;
+// an explicitly exported value still wins.
+if (appVersion && !process.env.VITE_APP_VERSION) {
+  process.env.VITE_APP_VERSION = appVersion;
+}
+
 // The moment this build ran. On a deploy that's the Cloudflare build machine's
 // clock, which for a merge-and-deploy is effectively the release date — a
 // better proxy for "when did this ship" than the commit date, since a commit
