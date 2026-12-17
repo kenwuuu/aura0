@@ -43,6 +43,8 @@ import { SyncMonitor } from './SyncMonitor';
  * its own; this just decides when that background retrying has gone on long
  * enough to be worth flagging. A healthy connection resolves in well under a
  * second, so 3s is comfortably past "just slow" without being trigger-happy.
+ * Sentry additionally waits until the outage has been on screen for about this
+ * long, so hidden tabs whose timers ran late don't report (see ConnectionMonitor).
  */
 const CONNECTION_ERROR_GRACE_PERIOD_MS = 3000;
 const CONNECTION_ERROR_MESSAGE = "Can't reach the game server over WebSocket. Switch to WebRTC in Settings to keep playing.";
@@ -191,6 +193,15 @@ export class WebsocketProvider implements YjsNetworkProvider{
         this.monitor.markDisconnected();
         this.syncMonitor.disarm();
       }
+    });
+    // y-websocket passes the browser's CloseEvent, or null when it closed the
+    // socket itself because no message arrived for 30s. That null is the
+    // signature of a throttled hidden tab (see ConnectionMonitor), so it is
+    // recorded explicitly rather than lost as "no code".
+    this.provider.on('connection-close', (event: CloseEvent | null) => {
+      this.monitor.noteClosed(event
+        ? { code: event.code, reason: event.reason, wasClean: event.wasClean }
+        : { closedByClient: true, reason: 'no message from relay in 30s' });
     });
     this.provider.on('sync', (isSynced: boolean) => {
       if (isSynced) {
